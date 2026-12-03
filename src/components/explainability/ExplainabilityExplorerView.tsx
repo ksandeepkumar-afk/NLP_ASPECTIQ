@@ -42,15 +42,15 @@ export function ExplainabilityExplorerView({
     <div className="space-y-6">
       {/* Section 1: Deep Explainability & Reliability Inspector */}
       {!activeStatement ? (
-        <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-10 text-center space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-[#131B2E] border border-slate-800 flex items-center justify-center mx-auto">
-            <ShieldCheck className="w-6 h-6 text-blue-400" aria-hidden="true" />
+        <section className="bg-white border border-[#E6E1D8] rounded-xl p-10 text-center space-y-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+          <div className="w-12 h-12 rounded-xl bg-[#EBF5EF] border border-[#CBE5D6] flex items-center justify-center mx-auto">
+            <ShieldCheck className="w-6 h-6 text-[#236B4B]" aria-hidden="true" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="font-display text-lg font-semibold text-white">
+            <h2 className="font-display text-lg font-semibold text-[#1C1917]">
               No Statement Selected for Explainability Audit
             </h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
               Analyze a statement in Statement Intelligence or reopen any record from Analysis
               History to inspect verbatim evidence spans, contextual modifiers, and calibration
               provenance.
@@ -59,49 +59,49 @@ export function ExplainabilityExplorerView({
           <button
             type="button"
             onClick={() => onNavigateSection(DashboardSection.Workbench)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0F766E] hover:bg-[#115E59] rounded-lg transition-colors whitespace-nowrap"
           >
             <MessageSquareText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Open Statement Intelligence</span>
           </button>
         </section>
       ) : (
-        <>
+        <div className="space-y-6 animate-enter">
           {/* Reliability & Calibration Provenance Summary */}
-          <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+          <section className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[#EFECE6]">
               <div>
-                <p className="text-xs font-mono text-slate-400">
+                <p className="text-xs font-mono text-[#78716C]">
                   Audit ID: {activeStatement.analysisId ?? activeStatement.statementId}
                 </p>
-                <h2 className="font-display text-base font-semibold text-white mt-0.5">
-                  Evidence Grounding, Contextual Scope & Reliability Breakdown
+                <h2 className="font-display text-base font-semibold text-[#1C1917] mt-0.5">
+                  Evidence Grounding, Contextual Scope &amp; Reliability Breakdown
                 </h2>
               </div>
-              <SentimentLabel polarity={activeStatement.overallSentiment} />
+              <SentimentLabel polarity={activeStatement.overallSentiment} variant="badge" />
             </div>
 
             {reliability && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                 <div>
-                  <span className="text-slate-400 block">Confidence Provenance</span>
-                  <span className="font-semibold text-slate-100 block mt-0.5">
+                  <span className="text-[#78716C] block">Confidence Provenance</span>
+                  <span className="font-semibold text-[#1C1917] block mt-0.5">
                     {reliability.modelConfidenceLabel}
                   </span>
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span className="font-mono text-[11px] text-[#78716C]">
                     {reliability.confidenceCalibrationType}
                   </span>
                 </div>
 
                 <div>
-                  <span className="text-slate-400 block">Evidence Strength</span>
+                  <span className="text-[#78716C] block">Evidence Strength</span>
                   <span
                     className={`font-semibold block mt-0.5 ${
                       reliability.evidenceStrength === 'Strong'
-                        ? 'text-emerald-400'
+                        ? 'text-[#236B4B]'
                         : reliability.evidenceStrength === 'Moderate'
-                        ? 'text-blue-300'
-                        : 'text-amber-300'
+                        ? 'text-[#0F766E]'
+                        : 'text-[#9A560B]'
                     }`}
                   >
                     {reliability.evidenceStrength} ({Math.round(reliability.evidenceCoverageRatio * 100)}
@@ -110,21 +110,21 @@ export function ExplainabilityExplorerView({
                 </div>
 
                 <div>
-                  <span className="text-slate-400 block">Ambiguous Aspects</span>
-                  <span className="font-mono font-semibold text-white tabular-nums block mt-0.5">
+                  <span className="text-[#78716C] block">Ambiguous Aspects</span>
+                  <span className="font-mono font-semibold text-[#1C1917] tabular-nums block mt-0.5">
                     {reliability.ambiguousAspectCount} / {activeStatement.aspects.length}
                   </span>
                 </div>
 
                 <div>
-                  <span className="text-slate-400 block">Abstention Status</span>
+                  <span className="text-[#78716C] block">Abstention Status</span>
                   {reliability.abstained ? (
-                    <span className="inline-flex items-center gap-1 font-semibold text-amber-300 mt-0.5">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#9A560B] mt-0.5">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       Abstained
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-400 mt-0.5">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#236B4B] mt-0.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       Committed
                     </span>
@@ -134,29 +134,29 @@ export function ExplainabilityExplorerView({
             )}
 
             {reliability && (
-              <p className="text-xs text-slate-400 pt-3 border-t border-slate-800/80 leading-relaxed">
+              <p className="text-xs text-[#57534E] pt-3 border-t border-[#EFECE6] leading-relaxed">
                 {reliability.abstentionReason ?? reliability.confidenceExplanation}
               </p>
             )}
           </section>
 
           {/* Interactive Word & Phrase Attribution Explorer */}
-          <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+          <section className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EFECE6]">
               <div>
-                <h3 className="font-display text-sm font-semibold text-white">
-                  Interactive Phrase & Span Grounding
+                <h3 className="font-display text-base font-semibold text-[#1C1917]">
+                  Interactive Phrase &amp; Span Grounding
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-[#78716C] mt-0.5">
                   Click any aspect below or span token inside the statement to inspect its supporting
-                  verbatim evidence
+                  verbatim evidence.
                 </p>
               </div>
               {highlightedPhrase && (
                 <button
                   type="button"
                   onClick={() => setHighlightedPhrase(null)}
-                  className="text-xs text-blue-400 hover:text-blue-300 whitespace-nowrap"
+                  className="text-xs font-medium text-[#0F766E] hover:text-[#115E59] whitespace-nowrap"
                 >
                   Clear highlight
                 </button>
@@ -170,11 +170,11 @@ export function ExplainabilityExplorerView({
             />
 
             {activeStatement.aspects.length > 0 && (
-              <div className="pt-4 border-t border-slate-800/80 space-y-3">
-                <h4 className="text-xs font-semibold text-slate-300">
-                  Per-Aspect Evidence & Contextual Markers
+              <div className="pt-4 border-t border-[#EFECE6] space-y-3">
+                <h4 className="text-xs font-semibold text-[#44403C]">
+                  Per-Aspect Evidence &amp; Contextual Markers
                 </h4>
-                <div className="divide-y divide-slate-800/70">
+                <div className="divide-y divide-[#EFECE6]">
                   {activeStatement.aspects.map((asp) => {
                     const phrase = asp.evidencePhrase || asp.opinionExpression;
                     const isFocused = highlightedPhrase === phrase;
@@ -182,23 +182,23 @@ export function ExplainabilityExplorerView({
                       <div
                         key={asp.id}
                         onClick={() => setHighlightedPhrase(isFocused ? null : phrase)}
-                        className={`py-3 px-2 rounded-lg cursor-pointer transition-colors space-y-1.5 text-xs ${
-                          isFocused ? 'bg-blue-500/10' : 'hover:bg-[#11192D]'
+                        className={`py-3 px-3 rounded-lg cursor-pointer transition-colors space-y-1.5 text-xs ${
+                          isFocused ? 'bg-[#EEF6F5]' : 'hover:bg-[#FAF8F5]'
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-white">
+                          <span className="font-semibold text-[#1C1917]">
                             {asp.aspectTerm ?? 'Implicit Target'} ·{' '}
-                            <span className="text-slate-400 font-normal">{asp.aspectCategory}</span>
+                            <span className="text-[#78716C] font-normal">{asp.aspectCategory}</span>
                           </span>
-                          <span className="font-mono text-slate-300 tabular-nums">
+                          <span className="font-mono text-[#57534E] tabular-nums">
                             <span
                               className={
                                 asp.sentiment === 'Positive'
-                                  ? 'text-emerald-400'
+                                  ? 'text-[#236B4B] font-semibold'
                                   : asp.sentiment === 'Negative'
-                                  ? 'text-rose-400'
-                                  : 'text-slate-300'
+                                  ? 'text-[#B43D25] font-semibold'
+                                  : 'text-[#57534E] font-medium'
                               }
                             >
                               {asp.sentiment}
@@ -210,19 +210,19 @@ export function ExplainabilityExplorerView({
                               : ''}
                           </span>
                         </div>
-                        <p className="text-blue-200 font-mono">
-                          Evidence span: "{phrase}"
+                        <p className="text-[#0F766E] font-mono">
+                          Evidence span: &ldquo;{phrase}&rdquo;
                           {asp.evidenceStartOffset !== undefined &&
                             asp.evidenceEndOffset !== undefined &&
                             asp.evidenceEndOffset > asp.evidenceStartOffset && (
-                              <span className="text-slate-500">
+                              <span className="text-[#78716C]">
                                 {' '}
                                 [{asp.evidenceStartOffset}:{asp.evidenceEndOffset}]
                               </span>
                             )}
                         </p>
                         {asp.explanation && (
-                          <p className="text-slate-300 leading-relaxed">{asp.explanation}</p>
+                          <p className="text-[#44403C] leading-relaxed">{asp.explanation}</p>
                         )}
                       </div>
                     );
@@ -231,25 +231,25 @@ export function ExplainabilityExplorerView({
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
 
       {/* Section 2: Human Feedback & Correction Analytics */}
-      <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+      <section className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#EFECE6]">
           <div>
-            <h3 className="font-display text-base font-semibold text-white">
-              Human Feedback & Correction Analytics
+            <h3 className="font-display text-base font-semibold text-[#1C1917]">
+              Human Feedback &amp; Correction Analytics
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#78716C] mt-0.5">
               Aggregates persisted user corrections across statement reviews and tracks eligible
-              samples for local TF-IDF adaptive evaluation
+              samples for local TF-IDF adaptive evaluation.
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigateSection(DashboardSection.Benchmarks)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F766E] bg-[#EEF6F5] hover:bg-[#E1F0EE] border border-[#CBE2DF] rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Cpu className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Open Evaluation Lab</span>
@@ -258,53 +258,53 @@ export function ExplainabilityExplorerView({
         </div>
 
         {!feedbackStats ? (
-          <p className="text-xs text-slate-400">Loading feedback analytics...</p>
+          <p className="text-xs text-[#78716C]">Loading feedback analytics...</p>
         ) : (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-xs">
               <div>
-                <span className="text-slate-400 block">Total Reviews</span>
-                <span className="font-mono text-lg font-bold text-white tabular-nums">
+                <span className="text-[#78716C] block">Total Reviews</span>
+                <span className="font-mono text-lg font-bold text-[#1C1917] tabular-nums">
                   {feedbackStats.totalFeedback}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">Accurate</span>
-                <span className="font-mono text-lg font-bold text-emerald-400 tabular-nums">
+                <span className="text-[#78716C] block">Accurate</span>
+                <span className="font-mono text-lg font-bold text-[#236B4B] tabular-nums">
                   {feedbackStats.accurateCount}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">Corrections Logged</span>
-                <span className="font-mono text-lg font-bold text-amber-300 tabular-nums">
+                <span className="text-[#78716C] block">Corrections Logged</span>
+                <span className="font-mono text-lg font-bold text-[#9A560B] tabular-nums">
                   {feedbackStats.totalCorrections}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">Extraction Mistakes</span>
-                <span className="font-mono text-lg font-bold text-rose-400 tabular-nums">
+                <span className="text-[#78716C] block">Extraction Mistakes</span>
+                <span className="font-mono text-lg font-bold text-[#B43D25] tabular-nums">
                   {feedbackStats.extractionMistakeCount}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">Sentiment Disagreements</span>
-                <span className="font-mono text-lg font-bold text-blue-300 tabular-nums">
+                <span className="text-[#78716C] block">Sentiment Disagreements</span>
+                <span className="font-mono text-lg font-bold text-[#0F766E] tabular-nums">
                   {feedbackStats.sentimentDisagreementCount}
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-slate-800/80 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-[#EFECE6] text-xs">
               <div className="space-y-2">
-                <p className="font-semibold text-slate-200">Most Corrected Aspects</p>
+                <p className="font-semibold text-[#1C1917]">Most Corrected Aspects</p>
                 {feedbackStats.mostCorrectedAspects.length === 0 ? (
-                  <p className="text-slate-500">No aspect-specific corrections yet.</p>
+                  <p className="text-[#78716C]">No aspect-specific corrections yet.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {feedbackStats.mostCorrectedAspects.map((a) => (
                       <li key={a.aspect} className="flex justify-between">
-                        <span className="text-slate-300 truncate">{a.aspect}</span>
-                        <span className="font-mono text-slate-400 tabular-nums">{a.count}</span>
+                        <span className="text-[#44403C] truncate">{a.aspect}</span>
+                        <span className="font-mono text-[#78716C] tabular-nums">{a.count}</span>
                       </li>
                     ))}
                   </ul>
@@ -312,15 +312,15 @@ export function ExplainabilityExplorerView({
               </div>
 
               <div className="space-y-2">
-                <p className="font-semibold text-slate-200">Common Mistake Types</p>
+                <p className="font-semibold text-[#1C1917]">Common Mistake Types</p>
                 {feedbackStats.commonMistakeTypes.length === 0 ? (
-                  <p className="text-slate-500">No flagged mistake categories yet.</p>
+                  <p className="text-[#78716C]">No flagged mistake categories yet.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {feedbackStats.commonMistakeTypes.map((m) => (
                       <li key={m.issueType} className="flex justify-between">
-                        <span className="text-slate-300 truncate">{m.issueType}</span>
-                        <span className="font-mono text-slate-400 tabular-nums">{m.count}</span>
+                        <span className="text-[#44403C] truncate">{m.issueType}</span>
+                        <span className="font-mono text-[#78716C] tabular-nums">{m.count}</span>
                       </li>
                     ))}
                   </ul>
@@ -328,9 +328,9 @@ export function ExplainabilityExplorerView({
               </div>
 
               <div className="space-y-2">
-                <p className="font-semibold text-slate-200">Sentiment Disagreement Pairs</p>
+                <p className="font-semibold text-[#1C1917]">Sentiment Disagreement Pairs</p>
                 {feedbackStats.sentimentDisagreementPairs.length === 0 ? (
-                  <p className="text-slate-500">No label disagreements logged yet.</p>
+                  <p className="text-[#78716C]">No label disagreements logged yet.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {feedbackStats.sentimentDisagreementPairs.map((p) => (
@@ -338,10 +338,11 @@ export function ExplainabilityExplorerView({
                         key={`${p.predicted}-${p.corrected}`}
                         className="flex justify-between"
                       >
-                        <span className="text-slate-300">
-                          {p.predicted} → <span className="text-blue-300">{p.corrected}</span>
+                        <span className="text-[#44403C]">
+                          {p.predicted} →{' '}
+                          <span className="font-semibold text-[#0F766E]">{p.corrected}</span>
                         </span>
-                        <span className="font-mono text-slate-400 tabular-nums">{p.count}</span>
+                        <span className="font-mono text-[#78716C] tabular-nums">{p.count}</span>
                       </li>
                     ))}
                   </ul>
@@ -349,7 +350,7 @@ export function ExplainabilityExplorerView({
               </div>
             </div>
 
-            <p className="text-xs text-slate-400 pt-3 border-t border-slate-800/80">
+            <p className="text-xs text-[#78716C] pt-3 border-t border-[#EFECE6]">
               {feedbackStats.adaptationNote}
             </p>
           </>

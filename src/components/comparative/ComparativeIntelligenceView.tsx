@@ -119,15 +119,15 @@ export function ComparativeIntelligenceView({
 
   if (!isLoading && combinedBatches.length === 0) {
     return (
-      <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-12 text-center max-w-3xl mx-auto my-6 space-y-5">
-        <div className="w-12 h-12 rounded-xl bg-[#131B2E] border border-slate-800 flex items-center justify-center mx-auto">
-          <GitCompare className="w-6 h-6 text-blue-400" aria-hidden="true" />
+      <section className="bg-white border border-[#E6E1D8] rounded-xl p-12 text-center max-w-3xl mx-auto my-6 space-y-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+        <div className="w-12 h-12 rounded-xl bg-[#F3F0FA] border border-[#DDD6F0] flex items-center justify-center mx-auto">
+          <GitCompare className="w-6 h-6 text-[#5D4A96]" aria-hidden="true" />
         </div>
         <div className="space-y-2 max-w-md mx-auto">
-          <h2 className="font-display text-xl font-semibold text-white">
+          <h2 className="font-display text-xl font-semibold text-[#1C1917]">
             No Batch Datasets Available to Compare
           </h2>
-          <p className="text-sm text-slate-400 leading-relaxed">
+          <p className="text-sm text-[#57534E] leading-relaxed">
             Process at least one batch dataset to compare datasets, entities/products, time periods,
             or Gemini API inference against local Clause-Scoped NB + Lexicon predictions.
           </p>
@@ -136,7 +136,7 @@ export function ComparativeIntelligenceView({
           <button
             type="button"
             onClick={() => onNavigate(DashboardSection.BatchIngestion)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 rounded-lg transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#115E59] rounded-lg transition-colors"
           >
             <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Open Batch Intelligence</span>
@@ -149,15 +149,14 @@ export function ComparativeIntelligenceView({
   return (
     <div className="space-y-6">
       {/* Mode & Parameter Controls */}
-      <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+      <section className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#EFECE6]">
           <div>
-            <h2 className="font-display text-base font-semibold text-white">
+            <h2 className="font-display text-lg font-semibold text-[#1C1917]">
               Comparative Opinion Intelligence
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Compare two datasets, entities/products, chronological periods, or inference
-              configurations side by side across sentiment, grounded evidence, and abstention.
+            <p className="text-xs sm:text-sm text-[#57534E] mt-0.5">
+              Compare datasets, entities, time periods, or inference configurations side-by-side.
             </p>
           </div>
 
@@ -165,7 +164,7 @@ export function ComparativeIntelligenceView({
             type="button"
             disabled={isRunning}
             onClick={handleRunCompare}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 shadow-[0_1px_2px_rgba(15,118,110,0.2)]"
           >
             {isRunning ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -177,7 +176,7 @@ export function ComparativeIntelligenceView({
         </div>
 
         {/* Mode Segmented Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#131B2E] border border-slate-800 rounded-lg w-fit">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F4F1EA] border border-[#E6E1D8] rounded-lg w-fit">
           {(
             [
               { id: 'configs', label: 'Gemini API vs. Local NB' },
@@ -192,8 +191,8 @@ export function ComparativeIntelligenceView({
               onClick={() => setMode(item.id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 mode === item.id
-                  ? 'bg-blue-600/25 text-blue-200 border border-blue-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-white text-[#0F766E] shadow-[0_1px_2px_rgba(28,25,23,0.06)] font-semibold'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
               }`}
             >
               {item.label}
@@ -201,15 +200,14 @@ export function ComparativeIntelligenceView({
           ))}
         </div>
 
-        {/* Mode-specific Controls */}
         {mode === 'datasets' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Group A Dataset</span>
+              <span className="text-[#57534E] font-medium block">Group A Dataset</span>
               <select
                 value={leftBatchId}
                 onChange={(e) => setLeftBatchId(e.target.value)}
-                className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               >
                 {combinedBatches.map((b) => (
                   <option key={b.datasetId} value={b.datasetId}>
@@ -220,11 +218,11 @@ export function ComparativeIntelligenceView({
             </label>
 
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Group B Dataset</span>
+              <span className="text-[#57534E] font-medium block">Group B Dataset</span>
               <select
                 value={rightBatchId}
                 onChange={(e) => setRightBatchId(e.target.value)}
-                className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               >
                 {combinedBatches.map((b) => (
                   <option key={b.datasetId} value={b.datasetId}>
@@ -238,14 +236,14 @@ export function ComparativeIntelligenceView({
 
         {mode === 'configs' && (
           <div className="max-w-md space-y-1 text-xs">
-            <label htmlFor="cmp-config-batch" className="text-slate-400 font-medium block">
+            <label htmlFor="cmp-config-batch" className="text-[#57534E] font-medium block">
               Dataset to Evaluate (Gemini API vs. Local Clause-Scoped NB + Lexicon)
             </label>
             <select
               id="cmp-config-batch"
               value={targetBatchId}
               onChange={(e) => setTargetBatchId(e.target.value)}
-              className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+              className="w-full px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
             >
               <option value="ALL">All Persisted Batches ({combinedBatches.length})</option>
               {combinedBatches.map((b) => (
@@ -260,11 +258,11 @@ export function ComparativeIntelligenceView({
         {mode === 'entities' && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Dataset Scope</span>
+              <span className="text-[#57534E] font-medium block">Dataset Scope</span>
               <select
                 value={targetBatchId}
                 onChange={(e) => setTargetBatchId(e.target.value)}
-                className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               >
                 <option value="ALL">All Persisted Batches</option>
                 {combinedBatches.map((b) => (
@@ -276,26 +274,26 @@ export function ComparativeIntelligenceView({
             </label>
 
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Left Entity / Product</span>
+              <span className="text-[#57534E] font-medium block">Left Entity / Product</span>
               <input
                 type="text"
                 list="entity-options"
                 value={leftEntity}
                 onChange={(e) => setLeftEntity(e.target.value)}
                 placeholder="e.g. Phone Alpha"
-                className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               />
             </label>
 
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Right Entity / Product</span>
+              <span className="text-[#57534E] font-medium block">Right Entity / Product</span>
               <input
                 type="text"
                 list="entity-options"
                 value={rightEntity}
                 onChange={(e) => setRightEntity(e.target.value)}
                 placeholder="e.g. Phone Beta"
-                className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               />
             </label>
             <datalist id="entity-options">
@@ -309,11 +307,11 @@ export function ComparativeIntelligenceView({
         {mode === 'periods' && (
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Dataset Scope</span>
+              <span className="text-[#57534E] font-medium block">Dataset Scope</span>
               <select
                 value={targetBatchId}
                 onChange={(e) => setTargetBatchId(e.target.value)}
-                className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               >
                 <option value="ALL">All Batches</option>
                 {combinedBatches.map((b) => (
@@ -324,39 +322,39 @@ export function ComparativeIntelligenceView({
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Period A Start (opt.)</span>
+              <span className="text-[#57534E] font-medium block">Period A Start (opt.)</span>
               <input
                 type="date"
                 value={periodAStart}
                 onChange={(e) => setPeriodAStart(e.target.value)}
-                className="w-full px-2.5 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-2.5 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Period A End</span>
+              <span className="text-[#57534E] font-medium block">Period A End</span>
               <input
                 type="date"
                 value={periodAEnd}
                 onChange={(e) => setPeriodAEnd(e.target.value)}
-                className="w-full px-2.5 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-2.5 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Period B Start</span>
+              <span className="text-[#57534E] font-medium block">Period B Start</span>
               <input
                 type="date"
                 value={periodBStart}
                 onChange={(e) => setPeriodBStart(e.target.value)}
-                className="w-full px-2.5 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-2.5 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-slate-400 font-medium block">Period B End</span>
+              <span className="text-[#57534E] font-medium block">Period B End</span>
               <input
                 type="date"
                 value={periodBEnd}
                 onChange={(e) => setPeriodBEnd(e.target.value)}
-                className="w-full px-2.5 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                className="w-full px-2.5 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
               />
             </label>
           </div>
@@ -365,65 +363,65 @@ export function ComparativeIntelligenceView({
         {errorMsg && (
           <div
             role="alert"
-            className="p-3.5 bg-rose-950/40 border border-rose-500/30 rounded-lg text-xs text-rose-200 flex items-start gap-2"
+            className="p-3.5 bg-[#FDF1EE] border border-[#F4D0C8] rounded-xl text-xs text-[#9E3520] flex items-start gap-2"
           >
-            <AlertCircle className="w-4 h-4 text-rose-400 mt-0.5 shrink-0" aria-hidden="true" />
+            <AlertCircle className="w-4 h-4 text-[#C84B31] mt-0.5 shrink-0" aria-hidden="true" />
             <p>{errorMsg}</p>
           </div>
         )}
       </section>
 
       {report && (
-        <>
+        <div className="space-y-6 animate-enter">
           {/* Group A vs Group B Summary Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {[
-              { tag: 'Group A', data: report.left, accent: 'text-blue-300' },
-              { tag: 'Group B', data: report.right, accent: 'text-violet-300' },
+              { tag: 'Group A', data: report.left, accent: 'text-[#0F766E]' },
+              { tag: 'Group B', data: report.right, accent: 'text-[#5D4A96]' },
             ].map((side) => (
               <section
                 key={side.tag}
-                className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4"
+                className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-4"
               >
-                <div className="pb-3 border-b border-slate-800/80">
-                  <p className={`text-xs font-medium ${side.accent}`}>{side.tag}</p>
-                  <h3 className="font-display text-base font-semibold text-white mt-0.5">
+                <div className="pb-3 border-b border-[#EFECE6]">
+                  <p className={`text-xs font-semibold ${side.accent}`}>{side.tag}</p>
+                  <h3 className="font-display text-base font-semibold text-[#1C1917] mt-0.5">
                     {side.data.label}
                   </h3>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <span className="text-slate-400 block">Statements / Aspects</span>
-                    <span className="font-mono font-semibold text-white text-sm tabular-nums">
+                    <span className="text-[#78716C] block">Statements / Aspects</span>
+                    <span className="font-mono font-semibold text-[#1C1917] text-sm tabular-nums">
                       {side.data.statementCount} / {side.data.aspectMentionCount}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Positive / Negative</span>
+                    <span className="text-[#78716C] block">Positive / Negative</span>
                     <span className="font-mono font-semibold text-sm tabular-nums">
-                      <span className="text-emerald-400">{side.data.positiveRatePct}%</span>
-                      <span className="text-slate-500"> / </span>
-                      <span className="text-rose-400">{side.data.negativeRatePct}%</span>
+                      <span className="text-[#236B4B]">{side.data.positiveRatePct}%</span>
+                      <span className="text-[#A8A29E]"> / </span>
+                      <span className="text-[#B43D25]">{side.data.negativeRatePct}%</span>
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Grounded Evidence</span>
-                    <span className="font-mono font-semibold text-blue-300 text-sm tabular-nums">
+                    <span className="text-[#78716C] block">Grounded Evidence</span>
+                    <span className="font-mono font-semibold text-[#0F766E] text-sm tabular-nums">
                       {side.data.groundedEvidenceRatePct}%
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Mean Conf. Estimate</span>
-                    <span className="font-mono font-semibold text-slate-200 text-sm tabular-nums">
+                    <span className="text-[#78716C] block">Mean Conf. Estimate</span>
+                    <span className="font-mono font-semibold text-[#1C1917] text-sm tabular-nums">
                       {side.data.meanConfidenceEstimate !== null
                         ? `${Math.round(side.data.meanConfidenceEstimate * 100)}%`
                         : 'N/A'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Abstention Rate</span>
-                    <span className="font-mono font-semibold text-amber-300 text-sm tabular-nums">
+                    <span className="text-[#78716C] block">Abstention Rate</span>
+                    <span className="font-mono font-semibold text-[#9A560B] text-sm tabular-nums">
                       {side.data.abstentionRatePct}%
                     </span>
                   </div>
@@ -432,37 +430,35 @@ export function ComparativeIntelligenceView({
             ))}
           </div>
 
-          {/* Limitations Note */}
-          <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-4 flex items-start gap-2.5 text-xs text-slate-300">
-            <Info className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" aria-hidden="true" />
+          <section className="bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-4 flex items-start gap-2.5 text-xs text-[#44403C]">
+            <Info className="w-4 h-4 text-[#0F766E] mt-0.5 shrink-0" aria-hidden="true" />
             <p>{report.limitationsNote}</p>
           </section>
 
-          {/* Top Distinguishing Aspects */}
           {report.topDistinguishingAspects.length > 0 && (
-            <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4">
-              <h3 className="font-display text-sm font-semibold text-white pb-2 border-b border-slate-800/80">
+            <section className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-4">
+              <h3 className="font-display text-sm font-semibold text-[#1C1917] pb-2 border-b border-[#EFECE6]">
                 Top Distinguishing Aspects (Largest Net Sentiment Divergence)
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                 {report.topDistinguishingAspects.map((asp) => (
                   <div
                     key={asp.aspectCategory}
-                    className="pt-2 border-t border-slate-800/70 space-y-1.5"
+                    className="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#EFECE6] space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-white">{asp.aspectCategory}</span>
-                      <span className="font-mono text-blue-300 tabular-nums">
+                      <span className="font-semibold text-[#1C1917]">{asp.aspectCategory}</span>
+                      <span className="font-mono text-[#0F766E] font-medium tabular-nums">
                         Δ {asp.sentimentDivergenceScore} pts
                       </span>
                     </div>
-                    <p className="text-slate-400 tabular-nums">
+                    <p className="text-[#57534E] tabular-nums">
                       A: {asp.leftPositivePct}% pos ({asp.leftMentions}) · B: {asp.rightPositivePct}%
                       pos ({asp.rightMentions})
                     </p>
-                    <p className="text-slate-300">
+                    <p className="text-[#44403C]">
                       Higher net sentiment:{' '}
-                      <span className="font-medium text-white">
+                      <span className="font-semibold text-[#1C1917]">
                         {asp.distinguishingWinner === 'left'
                           ? report.left.label
                           : asp.distinguishingWinner === 'right'
@@ -477,19 +473,19 @@ export function ComparativeIntelligenceView({
           )}
 
           {/* Full Aspect-by-Aspect Comparison Table */}
-          <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-800/80">
-              <h3 className="font-display text-sm font-semibold text-white">
+          <section className="bg-white border border-[#E6E1D8] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+            <div className="px-6 py-4 border-b border-[#EFECE6]">
+              <h3 className="font-display text-sm font-semibold text-[#1C1917]">
                 Aspect-Level Divergence Table ({report.aspectComparison.length})
               </h3>
             </div>
             {report.aspectComparison.length === 0 ? (
-              <div className="p-6 text-xs text-slate-400">No shared or extracted aspects to compare.</div>
+              <div className="p-6 text-xs text-[#78716C]">No shared or extracted aspects to compare.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-[#131B2E] border-b border-slate-800 text-slate-400 font-medium">
+                    <tr className="bg-[#F4F1EA] border-b border-[#E6E1D8] text-[#57534E] font-semibold">
                       <th className="py-2.5 px-6">Aspect Category</th>
                       <th className="py-2.5 px-3 text-right">Group A Mentions</th>
                       <th className="py-2.5 px-3 text-right">Group A Pos / Neg</th>
@@ -498,25 +494,25 @@ export function ComparativeIntelligenceView({
                       <th className="py-2.5 px-6 text-right">Divergence</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70 font-mono tabular-nums">
+                  <tbody className="divide-y divide-[#EFECE6] font-mono tabular-nums">
                     {report.aspectComparison.map((row) => (
-                      <tr key={row.aspectCategory} className="hover:bg-[#11192D]">
-                        <td className="py-3 px-6 font-sans font-medium text-white">
+                      <tr key={row.aspectCategory} className="hover:bg-[#FAF8F5]">
+                        <td className="py-3 px-6 font-sans font-semibold text-[#1C1917]">
                           {row.aspectCategory}
                         </td>
-                        <td className="py-3 px-3 text-right text-slate-300">{row.leftMentions}</td>
+                        <td className="py-3 px-3 text-right text-[#44403C]">{row.leftMentions}</td>
                         <td className="py-3 px-3 text-right">
-                          <span className="text-emerald-400">{row.leftPositivePct}%</span>
-                          <span className="text-slate-500"> / </span>
-                          <span className="text-rose-400">{row.leftNegativePct}%</span>
+                          <span className="text-[#236B4B] font-medium">{row.leftPositivePct}%</span>
+                          <span className="text-[#A8A29E]"> / </span>
+                          <span className="text-[#B43D25] font-medium">{row.leftNegativePct}%</span>
                         </td>
-                        <td className="py-3 px-3 text-right text-slate-300">{row.rightMentions}</td>
+                        <td className="py-3 px-3 text-right text-[#44403C]">{row.rightMentions}</td>
                         <td className="py-3 px-3 text-right">
-                          <span className="text-emerald-400">{row.rightPositivePct}%</span>
-                          <span className="text-slate-500"> / </span>
-                          <span className="text-rose-400">{row.rightNegativePct}%</span>
+                          <span className="text-[#236B4B] font-medium">{row.rightPositivePct}%</span>
+                          <span className="text-[#A8A29E]"> / </span>
+                          <span className="text-[#B43D25] font-medium">{row.rightNegativePct}%</span>
                         </td>
-                        <td className="py-3 px-6 text-right text-blue-300">
+                        <td className="py-3 px-6 text-right text-[#0F766E] font-semibold">
                           {row.sentimentDivergenceScore}
                         </td>
                       </tr>
@@ -526,7 +522,7 @@ export function ComparativeIntelligenceView({
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
     </div>
   );

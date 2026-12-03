@@ -9,24 +9,44 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #f1f5f9;
-    background-color: #070b14;
-    color-scheme: dark;
+    color: #1c1917;
+    background-color: #faf8f5;
+    color-scheme: light;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    color: #1c1917;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Subtle warm scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #f4f1ea;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #d6d0c4;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #bfb7a7;
   }
 }
 
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -35,15 +55,15 @@
 }
 
 .animate-enter {
-  animation: fadeSlideUp 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-enter-delay-1 {
-  animation: fadeSlideUp 360ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
+  animation: fadeSlideUp 320ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
 }
 
 .animate-enter-delay-2 {
-  animation: fadeSlideUp 400ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+  animation: fadeSlideUp 360ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {

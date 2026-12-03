@@ -55,13 +55,13 @@ export function SpanHighlightedText({ text, aspects }: SpanHighlightedTextProps)
         }
         const highlightClass =
           seg.aspect.sentiment === 'Positive'
-            ? 'bg-emerald-500/15 text-emerald-200 border-b-2 border-emerald-400'
+            ? 'bg-[#EBF5EF] text-[#1D543B] border-b-2 border-[#2E7D5B]'
             : seg.aspect.sentiment === 'Negative'
-            ? 'bg-rose-500/15 text-rose-200 border-b-2 border-rose-400'
-            : 'bg-slate-700/60 text-slate-100 border-b-2 border-slate-400';
+            ? 'bg-[#FDF1EE] text-[#9E3520] border-b-2 border-[#C84B31]'
+            : 'bg-[#EFECE6] text-[#3E3A36] border-b-2 border-[#8C867E]';
 
         return (
-          <mark key={seg.key} className={`${highlightClass} px-1 rounded-xs font-medium`}>
+          <mark key={seg.key} className={`${highlightClass} px-1 py-0.5 rounded-xs font-medium`}>
             {seg.content}
           </mark>
         );

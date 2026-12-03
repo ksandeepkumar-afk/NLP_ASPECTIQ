@@ -118,6 +118,8 @@ export default function App() {
   const handleTopBarPrimaryAction = () => {
     if (activeBatch) {
       exportPredictionsCsv(activeBatch);
+    } else if (route.section === DashboardSection.BatchIngestion) {
+      handleSelectModule(DashboardSection.Workbench);
     } else {
       handleSelectModule(DashboardSection.BatchIngestion);
     }
@@ -125,7 +127,13 @@ export default function App() {
 
   // Layer 1: Welcome / Landing Page
   if (route.layer === 'welcome') {
-    return <WelcomeLandingView onGetStarted={handleOpenWorkspaces} />;
+    return (
+      <WelcomeLandingView
+        onGetStarted={handleOpenWorkspaces}
+        onStartStatement={() => handleSelectModule(DashboardSection.Workbench)}
+        onStartBatch={() => handleSelectModule(DashboardSection.BatchIngestion)}
+      />
+    );
   }
 
   // Layer 2: Workspace / Module Selection
@@ -142,7 +150,7 @@ export default function App() {
   const activeSection = route.section;
 
   return (
-    <div className="min-h-screen flex bg-[#070B14] text-slate-100">
+    <div className="min-h-screen flex bg-[#FAF8F5] text-[#1C1917]">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={handleSelectModule}

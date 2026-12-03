@@ -14,50 +14,50 @@ const CATEGORY_STYLES: Record<
   positive_expression: {
     label: 'Positive Opinion',
     buttonClass:
-      'bg-emerald-500/15 text-emerald-200 border-b-2 border-emerald-400 hover:bg-emerald-500/25',
-    swatchClass: 'bg-emerald-400',
+      'bg-[#EBF5EF] text-[#1D543B] border-b-2 border-[#2E7D5B] hover:bg-[#DCF0E4]',
+    swatchClass: 'bg-[#2E7D5B]',
   },
   negative_expression: {
     label: 'Negative Opinion',
     buttonClass:
-      'bg-rose-500/15 text-rose-200 border-b-2 border-rose-400 hover:bg-rose-500/25',
-    swatchClass: 'bg-rose-400',
+      'bg-[#FDF1EE] text-[#9E3520] border-b-2 border-[#C84B31] hover:bg-[#FAE3DD]',
+    swatchClass: 'bg-[#C84B31]',
   },
   sarcastic_expression: {
     label: 'Sarcasm / Irony',
     buttonClass:
-      'bg-amber-500/15 text-amber-200 border-b-2 border-amber-400 hover:bg-amber-500/25',
-    swatchClass: 'bg-amber-400',
+      'bg-[#FDF6E9] text-[#8A4D09] border-b-2 border-[#B46914] hover:bg-[#F9ECD4]',
+    swatchClass: 'bg-[#B46914]',
   },
   aspect: {
     label: 'Extracted Aspect',
     buttonClass:
-      'bg-blue-500/15 text-blue-200 border-b-2 border-blue-400 hover:bg-blue-500/25',
-    swatchClass: 'bg-blue-400',
+      'bg-[#EEF6F5] text-[#0D5C56] border-b-2 border-[#0F766E] hover:bg-[#DCF0ED]',
+    swatchClass: 'bg-[#0F766E]',
   },
   negation: {
     label: 'Negation Word',
     buttonClass:
-      'bg-violet-500/20 text-violet-200 border-b-2 border-violet-400 hover:bg-violet-500/30',
-    swatchClass: 'bg-violet-400',
+      'bg-[#F3F0FA] text-[#4C3A80] border-b-2 border-[#6D59A8] hover:bg-[#E7E1F6]',
+    swatchClass: 'bg-[#6D59A8]',
   },
   emotional_expression: {
     label: 'Emotional Expression',
     buttonClass:
-      'bg-cyan-500/15 text-cyan-200 border-b-2 border-cyan-400 hover:bg-cyan-500/25',
-    swatchClass: 'bg-cyan-400',
+      'bg-[#F4F1EA] text-[#3E3A36] border-b-2 border-[#8C867E] hover:bg-[#EAE5DC]',
+    swatchClass: 'bg-[#8C867E]',
   },
   intensifier: {
     label: 'Intensifier',
     buttonClass:
-      'bg-indigo-500/15 text-indigo-200 border-b-2 border-indigo-400 hover:bg-indigo-500/25',
-    swatchClass: 'bg-indigo-400',
+      'bg-[#EFF3F8] text-[#2F4A6D] border-b-2 border-[#547299] hover:bg-[#E1EAF3]',
+    swatchClass: 'bg-[#547299]',
   },
   contrast: {
     label: 'Contrast Pivot',
     buttonClass:
-      'bg-orange-500/15 text-orange-200 border-b-2 border-orange-400 hover:bg-orange-500/25',
-    swatchClass: 'bg-orange-400',
+      'bg-[#FDF2EA] text-[#8C4514] border-b-2 border-[#C26A2B] hover:bg-[#F9E5D5]',
+    swatchClass: 'bg-[#C26A2B]',
   },
 };
 
@@ -89,6 +89,12 @@ export function InteractiveWordExplorer({
     validSpans[0] ??
     null;
 
+  const activeCategories = Array.from(new Set(validSpans.map((s) => s.category)));
+  const legendCategories: SpanHighlightCategory[] =
+    activeCategories.length > 0
+      ? activeCategories
+      : ['aspect', 'positive_expression', 'negative_expression', 'negation'];
+
   const segments: Array<{ key: string; content: string; span?: ExplorerSpan }> = [];
   let cursor = 0;
 
@@ -117,8 +123,8 @@ export function InteractiveWordExplorer({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
-        {(Object.keys(CATEGORY_STYLES) as SpanHighlightCategory[]).map((cat) => (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#57534E]">
+        {legendCategories.map((cat) => (
           <span key={cat} className="inline-flex items-center gap-1.5">
             <span
               className={`w-2.5 h-2.5 rounded-xs shrink-0 ${CATEGORY_STYLES[cat].swatchClass}`}
@@ -129,7 +135,7 @@ export function InteractiveWordExplorer({
         ))}
       </div>
 
-      <div className="p-4 bg-[#131B2E] border border-slate-800 rounded-lg text-sm sm:text-base leading-loose text-slate-100">
+      <div className="p-4 sm:p-5 bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl text-sm sm:text-base leading-loose text-[#1C1917]">
         {validSpans.length === 0 ? (
           <span>{text}</span>
         ) : (
@@ -148,9 +154,9 @@ export function InteractiveWordExplorer({
                 key={seg.key}
                 type="button"
                 onClick={() => setSelectedSpanId(seg.span!.id)}
-                className={`${style.buttonClass} px-1 py-0.5 mx-0.5 rounded-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+                className={`${style.buttonClass} px-1 py-0.5 mx-0.5 rounded-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
                   isSelected || matchesAspectEvidence
-                    ? 'ring-2 ring-slate-200 ring-offset-1 ring-offset-[#131B2E]'
+                    ? 'ring-2 ring-[#1C1917]/75 ring-offset-1 ring-offset-[#FAF8F5]'
                     : ''
                 }`}
               >
@@ -162,36 +168,36 @@ export function InteractiveWordExplorer({
       </div>
 
       {highlightedPhrase && (
-        <p className="text-xs text-blue-300">
+        <p className="text-xs text-[#0F766E]">
           Highlighting supporting evidence for selected aspect:{' '}
-          <span className="font-mono text-slate-100">"{highlightedPhrase}"</span>
+          <span className="font-mono font-medium text-[#1C1917]">"{highlightedPhrase}"</span>
         </p>
       )}
 
       {selectedSpan ? (
-        <div className="p-4 bg-[#11192D] border border-slate-800 rounded-lg grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
+        <div className="p-4 bg-[#F4F1EA]/70 border border-[#E6E1D8] rounded-xl grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
           <div className="md:col-span-4 space-y-1">
-            <p className="text-slate-400">Extracted Phrase</p>
-            <p className="text-sm font-semibold text-white">"{selectedSpan.phrase}"</p>
-            <p className="text-slate-400 pt-1">{selectedSpan.attributionSource}</p>
+            <p className="text-[#78716C]">Selected Phrase</p>
+            <p className="text-sm font-semibold text-[#1C1917]">"{selectedSpan.phrase}"</p>
+            <p className="text-[#57534E] pt-0.5">{selectedSpan.attributionSource}</p>
           </div>
           <div className="md:col-span-4 space-y-1">
-            <p className="text-slate-400">Classification</p>
-            <p className="font-medium text-slate-100">{selectedSpan.classification}</p>
+            <p className="text-[#78716C]">Classification</p>
+            <p className="font-medium text-[#1C1917]">{selectedSpan.classification}</p>
             {selectedSpan.associatedAspect && (
-              <p className="text-slate-300 pt-1">
+              <p className="text-[#57534E] pt-0.5">
                 Associated Aspect:{' '}
-                <span className="font-medium text-blue-300">{selectedSpan.associatedAspect}</span>
+                <span className="font-semibold text-[#0F766E]">{selectedSpan.associatedAspect}</span>
               </p>
             )}
           </div>
           <div className="md:col-span-4 space-y-1">
-            <p className="text-slate-400">Short Explanation</p>
-            <p className="text-slate-300 leading-relaxed">{selectedSpan.explanation}</p>
+            <p className="text-[#78716C]">Explanation</p>
+            <p className="text-[#44403C] leading-relaxed">{selectedSpan.explanation}</p>
           </div>
         </div>
       ) : (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-[#78716C]">
           No localized opinion, aspect, or negation phrases required word-level highlighting in this
           statement.
         </p>

@@ -119,17 +119,16 @@ export function AnalysisHistoryView({
   return (
     <div className="space-y-6">
       {/* Persistence Info & Filter Bar */}
-      <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+      <section className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#EFECE6]">
           <div>
-            <h2 className="font-display text-base font-semibold text-white">
-              Analysis History & Persistent Reports
+            <h2 className="font-display text-lg font-semibold text-[#1C1917]">
+              Analysis History &amp; Saved Reports
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
-              <Database className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            <p className="text-xs text-[#78716C] mt-0.5 flex items-center gap-1.5">
+              <Database className="w-3.5 h-3.5 text-[#0F766E] shrink-0" aria-hidden="true" />
               <span>
-                Persisted locally via <code className="font-mono text-slate-300">{storageEngine}</code>{' '}
-                (PostgreSQL-compatible relational repository abstraction).
+                Persisted locally via <code className="font-mono text-[#1C1917]">{storageEngine}</code>
               </span>
             </p>
           </div>
@@ -138,7 +137,7 @@ export function AnalysisHistoryView({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <label className="relative block">
             <Search
-              className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-3.5 h-3.5 text-[#78716C] absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -146,7 +145,7 @@ export function AnalysisHistoryView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search ID, text, comment type, aspect..."
-              className="w-full pl-8 pr-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg placeholder:text-slate-500"
+              className="w-full pl-8 pr-3 py-2 text-[#1C1917] bg-[#FAF8F5] focus:bg-white border border-[#DED8CE] rounded-lg placeholder:text-[#8C867E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
             />
           </label>
 
@@ -154,7 +153,7 @@ export function AnalysisHistoryView({
             aria-label="Filter history by sentiment"
             value={sentimentFilter}
             onChange={(e) => setSentimentFilter(e.target.value)}
-            className="px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+            className="px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
           >
             <option value="All">All Sentiments</option>
             <option value="Positive">Positive</option>
@@ -168,18 +167,18 @@ export function AnalysisHistoryView({
             aria-label="Filter history by date"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+            className="px-3 py-2 text-[#1C1917] bg-[#FAF8F5] border border-[#DED8CE] rounded-lg"
           />
         </div>
       </section>
 
       {/* History Table */}
-      <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl overflow-hidden">
+      <section className="bg-white border border-[#E6E1D8] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
         {isLoading ? (
-          <div className="p-8 text-center text-xs text-slate-400">Loading analysis history...</div>
+          <div className="p-8 text-center text-xs text-[#78716C]">Loading analysis history...</div>
         ) : records.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-400 space-y-1">
-            <p className="font-semibold text-white text-sm">No Matching History Records</p>
+          <div className="p-10 text-center text-xs text-[#78716C] space-y-1">
+            <p className="font-semibold text-[#1C1917] text-sm">No Matching History Records</p>
             <p>
               Run a statement, batch, or conversation analysis to store persistent results here.
             </p>
@@ -188,9 +187,9 @@ export function AnalysisHistoryView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#131B2E] border-b border-slate-800 text-slate-400 font-medium">
+                <tr className="bg-[#F4F1EA] border-b border-[#E6E1D8] text-[#57534E] font-semibold">
                   <th className="py-3 px-6 whitespace-nowrap">Analysis ID</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Date & Time</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Date &amp; Time</th>
                   <th className="py-3 px-4">Original Input</th>
                   <th className="py-3 px-4 whitespace-nowrap">Sentiment</th>
                   <th className="py-3 px-4 whitespace-nowrap">Comment Type · Main Aspects</th>
@@ -198,33 +197,33 @@ export function AnalysisHistoryView({
                   <th className="py-3 px-6 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-[#EFECE6]">
                 {records.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-[#11192D]">
-                    <td className="py-3.5 px-6 font-mono text-slate-300 whitespace-nowrap align-top">
+                  <tr key={rec.id} className="hover:bg-[#FAF8F5] transition-colors">
+                    <td className="py-3.5 px-6 font-mono text-[#44403C] whitespace-nowrap align-top">
                       {rec.id}
-                      <span className="block text-[11px] font-sans text-slate-500">
+                      <span className="block text-[11px] font-sans text-[#78716C]">
                         {rec.sourceType}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-400 whitespace-nowrap tabular-nums align-top">
+                    <td className="py-3.5 px-4 font-mono text-[#78716C] whitespace-nowrap tabular-nums align-top">
                       {new Date(rec.createdAt).toLocaleString()}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-100 max-w-sm align-top">
+                    <td className="py-3.5 px-4 text-[#1C1917] max-w-sm align-top">
                       <p className="line-clamp-2 leading-relaxed">{rec.inputPreview}</p>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap align-top">
                       <SentimentLabel polarity={rec.overallSentiment} />
                     </td>
                     <td className="py-3.5 px-4 align-top space-y-0.5 max-w-xs">
-                      <p className="font-medium text-slate-200 truncate">
+                      <p className="font-medium text-[#1C1917] truncate">
                         {rec.commentTypes.join(', ')}
                       </p>
-                      <p className="text-slate-400 truncate">
+                      <p className="text-[#57534E] truncate">
                         {rec.mainAspects.length > 0 ? rec.mainAspects.join(', ') : 'No aspects'}
                       </p>
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap text-emerald-400 font-medium align-top">
+                    <td className="py-3.5 px-4 whitespace-nowrap text-[#236B4B] font-medium align-top">
                       {rec.status}
                     </td>
                     <td className="py-3.5 px-6 text-right whitespace-nowrap align-top">
@@ -232,7 +231,7 @@ export function AnalysisHistoryView({
                         <button
                           type="button"
                           onClick={() => handleReopen(rec.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-md whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[#0F766E] bg-[#EEF6F5] hover:bg-[#E1F0EE] border border-[#CBE2DF] rounded-md whitespace-nowrap font-medium"
                           title="Reopen result"
                         >
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -242,7 +241,7 @@ export function AnalysisHistoryView({
                           <button
                             type="button"
                             onClick={() => handleInspectExplainability(rec.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-violet-300 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 rounded-md whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[#5D4A96] bg-[#F3F0FA] hover:bg-[#E7E1F6] border border-[#DDD6F0] rounded-md whitespace-nowrap font-medium"
                             title="Inspect in Explainability Explorer"
                           >
                             <ShieldCheck className="w-3 h-3" aria-hidden="true" />
@@ -252,7 +251,7 @@ export function AnalysisHistoryView({
                         <button
                           type="button"
                           onClick={() => handleExport(rec.id)}
-                          className="p-1.5 text-slate-300 hover:text-white bg-[#131B2E] hover:bg-slate-800 border border-slate-800 rounded-md"
+                          className="p-1.5 text-[#57534E] hover:text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F4F1EA] border border-[#E6E1D8] rounded-md"
                           title="Export report"
                           aria-label={`Export ${rec.id}`}
                         >
@@ -261,7 +260,7 @@ export function AnalysisHistoryView({
                         <button
                           type="button"
                           onClick={() => handleDelete(rec.id)}
-                          className="p-1.5 text-rose-300 hover:text-rose-200 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-md"
+                          className="p-1.5 text-[#B43D25] bg-[#FDF1EE] hover:bg-[#FAE3DD] border border-[#F4D0C8] rounded-md"
                           title="Delete record"
                           aria-label={`Delete ${rec.id}`}
                         >
@@ -278,24 +277,24 @@ export function AnalysisHistoryView({
       </section>
 
       {/* Prediction Feedback & Structured Corrections Log */}
-      <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-800/80">
-          <h3 className="font-display text-sm font-semibold text-white">
-            Dataset Review & Structured Corrections Log ({feedbackRows.length})
+      <section className="bg-white border border-[#E6E1D8] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+        <div className="px-6 py-4 border-b border-[#EFECE6]">
+          <h3 className="font-display text-sm font-semibold text-[#1C1917]">
+            Dataset Review &amp; Structured Corrections Log ({feedbackRows.length})
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-[#78716C] mt-0.5">
             Structured aspect/sentiment corrections feed local Evaluation Lab adaptive retraining
-            experiments (hosted Gemini API weights are never altered).
+            experiments.
           </p>
         </div>
 
         {feedbackRows.length === 0 ? (
-          <div className="p-6 text-xs text-slate-400">No user feedback flags recorded yet.</div>
+          <div className="p-6 text-xs text-[#78716C]">No user feedback flags recorded yet.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#131B2E] border-b border-slate-800 text-slate-400 font-medium">
+                <tr className="bg-[#F4F1EA] border-b border-[#E6E1D8] text-[#57534E] font-semibold">
                   <th className="py-2.5 px-6">Feedback ID</th>
                   <th className="py-2.5 px-4">Statement</th>
                   <th className="py-2.5 px-4">Predicted → Corrected</th>
@@ -304,42 +303,46 @@ export function AnalysisHistoryView({
                   <th className="py-2.5 px-6 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-[#EFECE6]">
                 {feedbackRows.map((fb) => (
-                  <tr key={fb.id}>
-                    <td className="py-3 px-6 font-mono text-slate-400 whitespace-nowrap align-top">
+                  <tr key={fb.id} className="hover:bg-[#FAF8F5]">
+                    <td className="py-3 px-6 font-mono text-[#78716C] whitespace-nowrap align-top">
                       {fb.id}
-                      <span className="block text-[11px] font-sans text-slate-500">
+                      <span className="block text-[11px] font-sans text-[#78716C]">
                         {fb.feedbackType ?? 'accuracy_flag'}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-200 max-w-sm align-top">
+                    <td className="py-3 px-4 text-[#1C1917] max-w-sm align-top">
                       <p className="line-clamp-2">{fb.inputText}</p>
-                      {fb.notes && <p className="text-slate-400 mt-0.5">{fb.notes}</p>}
+                      {fb.notes && <p className="text-[#57534E] mt-0.5">{fb.notes}</p>}
                     </td>
-                    <td className="py-3 px-4 text-slate-300 whitespace-nowrap align-top">
+                    <td className="py-3 px-4 text-[#44403C] whitespace-nowrap align-top">
                       <span>{fb.predictedSentiment}</span>
                       {fb.correctedSentiment && (
-                        <span className="text-blue-300"> → {fb.correctedSentiment}</span>
+                        <span className="text-[#0F766E] font-semibold">
+                          {' '}→ {fb.correctedSentiment}
+                        </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-slate-300 align-top">
+                    <td className="py-3 px-4 text-[#44403C] align-top">
                       {fb.correctedAspect || fb.originalAspect ? (
                         <span>
                           {fb.originalAspect ?? '--'} →{' '}
-                          <span className="text-slate-100">{fb.correctedAspect ?? '--'}</span>
+                          <span className="font-semibold text-[#1C1917]">
+                            {fb.correctedAspect ?? '--'}
+                          </span>
                         </span>
                       ) : (
                         <span>{fb.reportedIssue ?? '--'}</span>
                       )}
                       {fb.extractionIncorrect && (
-                        <span className="block text-[11px] text-amber-300">
+                        <span className="block text-[11px] text-[#9A560B] font-medium">
                           Extraction flagged
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 whitespace-nowrap font-medium align-top">
-                      <span className={fb.isCorrect ? 'text-emerald-400' : 'text-rose-400'}>
+                    <td className="py-3 px-4 whitespace-nowrap font-semibold align-top">
+                      <span className={fb.isCorrect ? 'text-[#236B4B]' : 'text-[#B43D25]'}>
                         {fb.isCorrect ? 'Accurate' : 'Correction Logged'}
                       </span>
                     </td>
@@ -347,7 +350,7 @@ export function AnalysisHistoryView({
                       <button
                         type="button"
                         onClick={() => handleDeleteFeedback(fb.id)}
-                        className="p-1.5 text-rose-300 hover:text-rose-200 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-md"
+                        className="p-1.5 text-[#B43D25] bg-[#FDF1EE] hover:bg-[#FAE3DD] border border-[#F4D0C8] rounded-md"
                         title="Delete feedback record"
                         aria-label={`Delete feedback ${fb.id}`}
                       >
