@@ -25,10 +25,16 @@ import type { ParsedLabeledSample } from './csvParser';
 
 export interface BackendHealthStatus {
   status: string;
+  serverReady?: boolean;
+  geminiCredentialsConfigured?: boolean;
   inferenceReady: boolean;
   embeddingsReady: boolean;
   providerName: string;
+  modelName?: string;
+  embeddingModel?: string;
   isApiBased: boolean;
+  databaseConnected?: boolean;
+  databaseStatus?: 'connected' | 'error';
   storageEngine: string;
   privacyNotice: string;
 }

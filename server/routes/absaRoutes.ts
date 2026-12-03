@@ -14,7 +14,7 @@ import {
   runLocalDeterministicComparisonPass,
 } from '../services/comparativeService.ts';
 import { analyzeConversationMessages } from '../services/conversationService.ts';
-import { defaultStatementProvider } from '../services/geminiNlpProvider.ts';
+import { classifyGeminiError, defaultStatementProvider } from '../services/geminiNlpProvider.ts';
 import type {
   BatchRowError,
   BatchStatementInput,
@@ -141,12 +141,20 @@ export function createAbsaRouter(): Router {
   const router = Router();
 
   router.get('/health', (_req, res) => {
+    const inferenceReady = defaultStatementProvider.isAvailable();
+    const dbHealth = historyDb.checkConnection();
     res.json({
-      status: 'ok',
-      inferenceReady: defaultStatementProvider.isAvailable(),
-      embeddingsReady: defaultStatementProvider.isAvailable(),
+      status: dbHealth.connected ? 'ok' : 'degraded',
+      serverReady: true,
+      geminiCredentialsConfigured: inferenceReady,
+      inferenceReady,
+      embeddingsReady: inferenceReady,
       providerName: defaultStatementProvider.providerName,
+      modelName: defaultStatementProvider.getModelName(),
+      embeddingModel: 'gemini-embedding-2',
       isApiBased: defaultStatementProvider.isApiBased,
+      databaseConnected: dbHealth.connected,
+      databaseStatus: dbHealth.status,
       storageEngine: 'SQLite (node:sqlite)',
       privacyNotice:
         'Text submitted for analysis is processed server-side via the configured external Gemini API provider. Do not submit sensitive secrets.',
@@ -188,7 +196,7 @@ export function createAbsaRouter(): Router {
         ok: false,
         errorCode: 'API_KEY_MISSING',
         errorMessage:
-          'Server NLP inference credentials (GEMINI_API_KEY) are missing. Configure GEMINI_API_KEY in Settings > Secrets.',
+          'Server NLP inference credentials (GEMINI_API_KEY) are missing. Configure GEMINI_API_KEY in Google AI Studio Settings > Secrets or your local .env file.',
       });
       return;
     }
@@ -211,12 +219,11 @@ export function createAbsaRouter(): Router {
         result,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Statement analysis failed.';
-      const isTimeout = message.toLowerCase().includes('timed out');
-      res.status(isTimeout ? 504 : 502).json({
+      const classified = classifyGeminiError(error);
+      res.status(classified.statusCode).json({
         ok: false,
-        errorCode: isTimeout ? 'TIMEOUT_ERROR' : 'UPSTREAM_ERROR',
-        errorMessage: message,
+        errorCode: classified.errorCode,
+        errorMessage: classified.message,
       });
     }
   });
@@ -295,17 +302,17 @@ export function createAbsaRouter(): Router {
       const results = await defaultStatementProvider.analyzeBatch(validInputs);
       res.json({ ok: true, results, failedRows });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Batch chunk failed.';
+      const classified = classifyGeminiError(error);
       // Record chunk-level failure per row so batch run can still produce an error report
       const chunkFailures: BatchRowError[] = validInputs.map((item) => ({
         statementId: item.statementId,
         text: item.text,
-        error: message,
+        error: classified.message,
       }));
-      res.status(502).json({
+      res.status(classified.statusCode).json({
         ok: false,
-        errorCode: 'UPSTREAM_ERROR',
-        errorMessage: message,
+        errorCode: classified.errorCode,
+        errorMessage: classified.message,
         results: [],
         failedRows: [...failedRows, ...chunkFailures],
       });
@@ -489,12 +496,11 @@ export function createAbsaRouter(): Router {
       historyDb.saveBatchRun(batchRecord);
       res.json(batchRecord);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Batch analysis failed.';
-      const isTimeout = message.toLowerCase().includes('timed out');
-      res.status(isTimeout ? 504 : 502).json({
+      const classified = classifyGeminiError(error);
+      res.status(classified.statusCode).json({
         ok: false,
-        errorCode: isTimeout ? 'TIMEOUT_ERROR' : 'UPSTREAM_ERROR',
-        errorMessage: message,
+        errorCode: classified.errorCode,
+        errorMessage: classified.message,
       });
     }
   });
@@ -570,11 +576,11 @@ export function createAbsaRouter(): Router {
       historyDb.saveConversationRun(result);
       res.json({ ok: true, conversation: result });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Conversation analysis failed.';
-      res.status(502).json({
+      const classified = classifyGeminiError(error);
+      res.status(classified.statusCode).json({
         ok: false,
-        errorCode: 'UPSTREAM_ERROR',
-        errorMessage: message,
+        errorCode: classified.errorCode,
+        errorMessage: classified.message,
       });
     }
   });
@@ -631,10 +637,11 @@ export function createAbsaRouter(): Router {
       });
       res.json({ ok: true, ...result });
     } catch (error) {
-      res.status(502).json({
+      const classified = classifyGeminiError(error);
+      res.status(classified.statusCode).json({
         ok: false,
-        errorCode: 'UPSTREAM_ERROR',
-        errorMessage: error instanceof Error ? error.message : 'Semantic search failed.',
+        errorCode: classified.errorCode,
+        errorMessage: classified.message,
       });
     }
   });
@@ -675,10 +682,11 @@ export function createAbsaRouter(): Router {
       const result = await runTopicClustering({ documents: docs });
       res.json({ ok: true, ...result });
     } catch (error) {
-      res.status(502).json({
+      const classified = classifyGeminiError(error);
+      res.status(classified.statusCode).json({
         ok: false,
-        errorCode: 'UPSTREAM_ERROR',
-        errorMessage: error instanceof Error ? error.message : 'Topic clustering failed.',
+        errorCode: classified.errorCode,
+        errorMessage: classified.message,
       });
     }
   });
@@ -902,10 +910,11 @@ export function createAbsaRouter(): Router {
       });
       res.json({ ok: true, run });
     } catch (error) {
-      res.status(502).json({
+      const classified = classifyGeminiError(error);
+      res.status(classified.statusCode).json({
         ok: false,
-        errorCode: 'UPSTREAM_ERROR',
-        errorMessage: error instanceof Error ? error.message : 'Aspect discovery failed.',
+        errorCode: classified.errorCode,
+        errorMessage: classified.message,
       });
     }
   });
@@ -1359,10 +1368,11 @@ export function createAbsaRouter(): Router {
   // Model & System Diagnostics
   router.get('/diagnostics', (_req, res) => {
     const snapshot = historyDb.getDiagnosticsSnapshot();
+    const dbHealth = historyDb.checkConnection();
     res.json({
       ok: true,
       diagnostics: {
-        status: 'ok',
+        status: dbHealth.connected ? 'ok' : 'degraded',
         runtime: `Node.js ${process.version}`,
         activeBackend: 'Express + Vite Full-Stack Runtime (server.ts)',
         secondaryPythonBackendNote:
@@ -1370,7 +1380,9 @@ export function createAbsaRouter(): Router {
         inferenceReady: defaultStatementProvider.isAvailable(),
         embeddingsReady: defaultStatementProvider.isAvailable(),
         providerName: defaultStatementProvider.providerName,
+        modelName: defaultStatementProvider.getModelName(),
         embeddingModel: 'gemini-embedding-2',
+        databaseConnected: dbHealth.connected,
         storageEngine: 'SQLite (node:sqlite)',
         ...snapshot,
         privacyNotice:

@@ -7,8 +7,6 @@ import type {
   OverallSentiment,
 } from './inferenceProvider.ts';
 
-const GEMINI_MODEL = 'gemini-3.1-flash-lite';
-
 const CONVERSATION_SYNTHESIS_SCHEMA = {
   type: Type.OBJECT,
   required: [
@@ -121,7 +119,7 @@ export async function analyzeConversationMessages(params: {
   }));
 
   const synthesisResp = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+    model: defaultStatementProvider.getModelName(),
     contents: [
       'Analyze this chronological conversation objectively.',
       'Do NOT invent speaker identities if speaker is "Unspecified".',

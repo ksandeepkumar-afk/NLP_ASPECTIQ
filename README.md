@@ -43,10 +43,17 @@ AspectIQ 3.0 is a full-stack, domain-independent Natural Language Processing and
 
 ## Environment Variables
 
-Configure via `.env` or environment secrets (never exposed to browser code):
+Configure via `.env` (for local development, copied from `.env.example`) or Google AI Studio **Settings > Secrets** (never exposed to browser code):
 
-- `GEMINI_API_KEY`: Server-side Gemini API key used by `server/services/geminiNlpProvider.ts` and `server/services/semanticService.ts`.
-- `APP_URL`: Hosted application URL.
+- `GEMINI_API_KEY`: Server-side Gemini API key used by `server/services/geminiNlpProvider.ts`, `server/services/conversationService.ts`, and `server/services/semanticService.ts`.
+- `GEMINI_MODEL`: Optional Gemini text/multimodal model override (defaults to `gemini-3.1-flash-lite` when unset).
+- `APP_URL`: Optional hosted application URL.
+
+```powershell
+# Local Windows PowerShell setup:
+Copy-Item .env.example .env
+# Edit .env to set GEMINI_API_KEY=<your-key>
+```
 
 ## Commands
 

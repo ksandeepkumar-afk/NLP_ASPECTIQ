@@ -20,9 +20,87 @@ import type {
   UncertaintyLevel,
 } from './inferenceProvider.ts';
 
-const GEMINI_MODEL = 'gemini-3.1-flash-lite';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 const REQUEST_TIMEOUT_MS = 40000;
 const BATCH_CHUNK_SIZE = 8;
+
+const PLACEHOLDER_KEYS = new Set([
+  'my_gemini_api_key',
+  'your_gemini_api_key',
+  'your_api_key',
+  'your_api_key_here',
+  'replace_me',
+  'changeme',
+]);
+
+export function getConfiguredGeminiModel(): string {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  if (!configured || PLACEHOLDER_KEYS.has(configured.toLowerCase())) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return configured;
+}
+
+export function classifyGeminiError(err: unknown): {
+  statusCode: number;
+  errorCode: string;
+  message: string;
+} {
+  const raw = err instanceof Error ? err.message : String(err ?? 'Unknown upstream error');
+  const lower = raw.toLowerCase();
+
+  if (
+    lower.includes('are not configured') ||
+    lower.includes('api_key_missing') ||
+    lower.includes('gemini_api_key is missing')
+  ) {
+    return {
+      statusCode: 503,
+      errorCode: 'API_KEY_MISSING',
+      message:
+        'Server NLP inference credentials (GEMINI_API_KEY) are not configured. Set GEMINI_API_KEY in Google AI Studio Settings > Secrets or in your local .env file.',
+    };
+  }
+
+  if (
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('invalid api key') ||
+    lower.includes('permission_denied') ||
+    lower.includes('unauthenticated') ||
+    lower.includes('401') ||
+    lower.includes('403')
+  ) {
+    return {
+      statusCode: 401,
+      errorCode: 'API_KEY_INVALID',
+      message:
+        'Gemini API rejected GEMINI_API_KEY (invalid, expired, or unauthorized key). Verify GEMINI_API_KEY in Google AI Studio Settings > Secrets or your local .env file.',
+    };
+  }
+
+  if (lower.includes('timed out')) {
+    return {
+      statusCode: 504,
+      errorCode: 'TIMEOUT_ERROR',
+      message: raw,
+    };
+  }
+
+  if (lower.includes('429') || lower.includes('resource_exhausted')) {
+    return {
+      statusCode: 429,
+      errorCode: 'RATE_LIMITED',
+      message: 'Gemini API rate limit or quota exceeded. Please retry shortly.',
+    };
+  }
+
+  return {
+    statusCode: 502,
+    errorCode: 'UPSTREAM_ERROR',
+    message: raw || 'Upstream Gemini inference request failed.',
+  };
+}
 
 const PRONOUN_BLOCKLIST = new Set([
   'i',
@@ -545,22 +623,31 @@ interface RawGeminiStatementResult {
 }
 
 export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
-  public readonly providerName = `Google Gemini API (${GEMINI_MODEL})`;
   public readonly isApiBased = true;
 
+  public getModelName(): string {
+    return getConfiguredGeminiModel();
+  }
+
+  public get providerName(): string {
+    return `Google Gemini API (${this.getModelName()})`;
+  }
+
   public isAvailable(): boolean {
-    const key = process.env.GEMINI_API_KEY;
-    return Boolean(key && key.trim().length > 0 && key !== 'MY_GEMINI_API_KEY');
+    const key = process.env.GEMINI_API_KEY?.trim() ?? '';
+    if (!key) return false;
+    return !PLACEHOLDER_KEYS.has(key.toLowerCase());
   }
 
   public getClient(): GoogleGenAI {
     if (!this.isAvailable()) {
       throw new Error(
-        'Server inference credentials (GEMINI_API_KEY) are not configured. Set GEMINI_API_KEY in Settings > Secrets.'
+        'Server inference credentials (GEMINI_API_KEY) are not configured. Set GEMINI_API_KEY in Google AI Studio Settings > Secrets or your local .env file.'
       );
     }
+    const apiKey = process.env.GEMINI_API_KEY!.trim();
     return new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
+      apiKey,
       httpOptions: {
         headers: {
           'User-Agent': 'aistudio-build',
@@ -575,12 +662,13 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
   ): Promise<StatementAnalysisOutput[]> {
     let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
     let lastError: unknown = null;
+    const modelName = this.getModelName();
 
     const chunkStarted = performance.now();
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         const requestPromise = ai.models.generateContent({
-          model: GEMINI_MODEL,
+          model: modelName,
           contents: [
             'Analyze each statement in the JSON array below and preserve each statementId.',
             JSON.stringify(
@@ -599,7 +687,7 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
         try {
           historyDb.logApiDiagnostic({
             operation: chunk.length === 1 ? 'analyze_statement' : `analyze_batch_chunk(${chunk.length})`,
-            modelName: GEMINI_MODEL,
+            modelName,
             status: 'success',
             latencyMs: performance.now() - chunkStarted,
             promptTokens: usage?.promptTokenCount ?? null,
@@ -622,7 +710,7 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
           try {
             historyDb.logApiDiagnostic({
               operation: chunk.length === 1 ? 'analyze_statement' : `analyze_batch_chunk(${chunk.length})`,
-              modelName: GEMINI_MODEL,
+              modelName,
               status: 'error',
               latencyMs: performance.now() - chunkStarted,
               promptTokens: null,

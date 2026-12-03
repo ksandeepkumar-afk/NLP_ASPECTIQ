@@ -214,6 +214,30 @@ class SqliteHistoryRepository {
     }
   }
 
+  public checkConnection(): {
+    connected: boolean;
+    status: 'connected' | 'error';
+    error?: string;
+  } {
+    try {
+      const row = this.db.prepare('SELECT 1 AS ok').get() as { ok?: number } | undefined;
+      if (row?.ok === 1) {
+        return { connected: true, status: 'connected' };
+      }
+      return {
+        connected: false,
+        status: 'error',
+        error: 'SQLite health probe returned an unexpected result.',
+      };
+    } catch (error) {
+      return {
+        connected: false,
+        status: 'error',
+        error: error instanceof Error ? error.message : 'SQLite connection check failed.',
+      };
+    }
+  }
+
   public saveStatementAnalysis(
     analysisId: string,
     output: StatementAnalysisOutput

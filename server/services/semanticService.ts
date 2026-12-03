@@ -10,7 +10,6 @@ import { defaultStatementProvider } from './geminiNlpProvider.ts';
 import type { AspectSentiment, OverallSentiment } from './inferenceProvider.ts';
 
 const EMBEDDING_MODEL = 'gemini-embedding-2';
-const LABEL_MODEL = 'gemini-3.1-flash-lite';
 
 export interface SemanticDocumentInput {
   statementId: string;
@@ -362,7 +361,7 @@ export async function runTopicClustering(params: {
   const labelMap = new Map<string, string>();
   try {
     const resp = await ai.models.generateContent({
-      model: LABEL_MODEL,
+      model: defaultStatementProvider.getModelName(),
       contents: [
         'Provide a concise 2-5 word approximate topic label for each cluster of statements.',
         JSON.stringify(labelInput),
@@ -511,7 +510,7 @@ export async function discoverAspectClusters(params: {
   const nameMap = new Map<string, string>();
   try {
     const resp = await ai.models.generateContent({
-      model: LABEL_MODEL,
+      model: defaultStatementProvider.getModelName(),
       contents: [
         'Infer a concise, domain-agnostic 1-4 word aspect theme name (e.g. "Thermal Performance", "Battery Endurance", "Delivery Speed", "Pricing Transparency") describing what the grouped expressions evaluate.',
         JSON.stringify(labelPayload),

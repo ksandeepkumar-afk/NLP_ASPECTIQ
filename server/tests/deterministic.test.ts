@@ -21,6 +21,12 @@ import {
   compareStatementGroups,
   runLocalDeterministicComparisonPass,
 } from '../services/comparativeService.ts';
+import {
+  classifyGeminiError,
+  DEFAULT_GEMINI_MODEL,
+  defaultStatementProvider,
+  getConfiguredGeminiModel,
+} from '../services/geminiNlpProvider.ts';
 import type { StatementAnalysisOutput } from '../services/inferenceProvider.ts';
 import { historyDb } from '../storage/database.ts';
 import { ANNOTATED_ABSA_BENCHMARK_CORPUS } from '../../src/data/sampleDataset.ts';
@@ -609,3 +615,56 @@ test('three-layer navigation parser maps welcome, workspace, and all 10 module p
     section: DashboardSection.Workbench,
   });
 });
+
+test('Gemini environment configuration, placeholder guards, error classification, and SQLite health check behave safely', () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  const prevModel = process.env.GEMINI_MODEL;
+
+  try {
+    delete process.env.GEMINI_MODEL;
+    assert.equal(getConfiguredGeminiModel(), DEFAULT_GEMINI_MODEL);
+
+    process.env.GEMINI_MODEL = '  gemini-3.1-flash-lite  ';
+    assert.equal(getConfiguredGeminiModel(), 'gemini-3.1-flash-lite');
+    assert.equal(defaultStatementProvider.providerName, 'Google Gemini API (gemini-3.1-flash-lite)');
+
+    process.env.GEMINI_MODEL = 'MY_GEMINI_API_KEY';
+    assert.equal(getConfiguredGeminiModel(), DEFAULT_GEMINI_MODEL);
+
+    delete process.env.GEMINI_API_KEY;
+    assert.equal(defaultStatementProvider.isAvailable(), false);
+    assert.throws(() => defaultStatementProvider.getClient(), /GEMINI_API_KEY/);
+
+    process.env.GEMINI_API_KEY = '   ';
+    assert.equal(defaultStatementProvider.isAvailable(), false);
+
+    process.env.GEMINI_API_KEY = 'MY_GEMINI_API_KEY';
+    assert.equal(defaultStatementProvider.isAvailable(), false);
+
+    process.env.GEMINI_API_KEY = 'YOUR_GEMINI_API_KEY';
+    assert.equal(defaultStatementProvider.isAvailable(), false);
+  } finally {
+    if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevKey;
+
+    if (prevModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = prevModel;
+  }
+
+  const missing = classifyGeminiError(new Error('GEMINI_API_KEY are not configured'));
+  assert.equal(missing.statusCode, 503);
+  assert.equal(missing.errorCode, 'API_KEY_MISSING');
+
+  const invalid = classifyGeminiError(new Error('400 API_KEY_INVALID: API key not valid'));
+  assert.equal(invalid.statusCode, 401);
+  assert.equal(invalid.errorCode, 'API_KEY_INVALID');
+
+  const denied = classifyGeminiError(new Error('403 PERMISSION_DENIED'));
+  assert.equal(denied.statusCode, 401);
+  assert.equal(denied.errorCode, 'API_KEY_INVALID');
+
+  const dbHealth = historyDb.checkConnection();
+  assert.equal(dbHealth.connected, true);
+  assert.equal(dbHealth.status, 'connected');
+});
+
