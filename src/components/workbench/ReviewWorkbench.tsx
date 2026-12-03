@@ -8,13 +8,19 @@ import {
   Loader2,
   Play,
   RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
   ThumbsUp,
 } from 'lucide-react';
 import { OPTIONAL_STATEMENT_EXAMPLES } from '../../data/sampleDataset';
 import { validateSingleStatementInput } from '../../services/csvParser';
 import { analyzeSingleStatement, submitPredictionFeedback } from '../../services/modelAdapter';
 import { exportSingleStatementJson } from '../../services/reportExport';
-import { DashboardSection, StatementAnalysisOutput } from '../../types/absa';
+import {
+  DashboardSection,
+  OverallSentiment,
+  StatementAnalysisOutput,
+} from '../../types/absa';
 import { SentimentLabel } from '../common/SentimentLabel';
 import { InteractiveWordExplorer } from './InteractiveWordExplorer';
 
@@ -55,9 +61,19 @@ export function ReviewWorkbench({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [processingTimeMs, setProcessingTimeMs] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [selectedAspectEvidence, setSelectedAspectEvidence] = useState<string | null>(null);
 
-  // Explainable AI Feedback state
+  // Structured Human Feedback & Correction State
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [correctionType, setCorrectionType] = useState<
+    'sentiment_correction' | 'aspect_correction' | 'extraction_error'
+  >('sentiment_correction');
+  const [originalAspect, setOriginalAspect] = useState('');
+  const [correctedAspect, setCorrectedAspect] = useState('');
+  const [correctedOpinion, setCorrectedOpinion] = useState('');
+  const [correctedSentiment, setCorrectedSentiment] = useState<OverallSentiment>('Positive');
+  const [extractionIncorrect, setExtractionIncorrect] = useState(false);
+  const [correctedInterpretation, setCorrectedInterpretation] = useState('');
   const [feedbackNotes, setFeedbackNotes] = useState('');
   const [feedbackStatus, setFeedbackStatus] = useState<string | null>(null);
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
@@ -71,6 +87,7 @@ export function ReviewWorkbench({
       setErrorMessage(null);
       setFeedbackStatus(null);
       setFeedbackOpen(false);
+      setSelectedAspectEvidence(null);
     }
   }, [initialStatement, onDraftTextChange, onSavedResultChange]);
 
@@ -86,6 +103,7 @@ export function ReviewWorkbench({
     setProcessingTimeMs(null);
     setFeedbackStatus(null);
     setFeedbackOpen(false);
+    setSelectedAspectEvidence(null);
     setFeedbackNotes('');
   };
 
@@ -101,6 +119,7 @@ export function ReviewWorkbench({
     setErrorMessage(null);
     setFeedbackStatus(null);
     setFeedbackOpen(false);
+    setSelectedAspectEvidence(null);
 
     try {
       const response = await analyzeSingleStatement(statementText.trim());
@@ -111,6 +130,8 @@ export function ReviewWorkbench({
 
       setResult(response.result);
       setProcessingTimeMs(response.processingTimeMs ?? null);
+      const firstAsp = response.result.aspects[0];
+      setOriginalAspect(firstAsp ? firstAsp.aspectTerm ?? firstAsp.aspectCategory : '');
     } finally {
       setIsAnalyzing(false);
     }
@@ -125,22 +146,40 @@ export function ReviewWorkbench({
         inputText: result.originalText,
         predictedSentiment: result.overallSentiment,
         isCorrect,
-        reportedIssue: isCorrect ? null : 'User flagged prediction discrepancy',
+        reportedIssue: isCorrect
+          ? null
+          : extractionIncorrect || correctionType === 'extraction_error'
+          ? 'Aspect Extraction Error'
+          : correctionType === 'aspect_correction'
+          ? 'Aspect Label Correction'
+          : 'Sentiment Disagreement',
         notes: isCorrect ? null : feedbackNotes.trim() || null,
+        feedbackType: isCorrect ? 'accuracy_flag' : correctionType,
+        originalAspect: isCorrect ? null : originalAspect.trim() || null,
+        correctedAspect: isCorrect ? null : correctedAspect.trim() || null,
+        correctedOpinion: isCorrect ? null : correctedOpinion.trim() || null,
+        correctedSentiment: isCorrect ? null : correctedSentiment,
+        extractionIncorrect: isCorrect ? false : extractionIncorrect || correctionType === 'extraction_error',
+        correctedInterpretation: isCorrect ? null : correctedInterpretation.trim() || null,
       });
       if (resp.ok) {
         setFeedbackStatus(
           isCorrect
-            ? 'Feedback recorded: Marked accurate (saved for review; not auto-used for training).'
-            : 'Discrepancy flagged and stored in dataset review log.'
+            ? 'Feedback recorded: Marked accurate.'
+            : 'Structured correction saved to SQLite. Available for Feedback Analytics and Evaluation Lab adaptive retraining.'
         );
         setFeedbackOpen(false);
         setFeedbackNotes('');
+        setCorrectedAspect('');
+        setCorrectedOpinion('');
+        setCorrectedInterpretation('');
       }
     } finally {
       setIsSubmittingFeedback(false);
     }
   };
+
+  const reliability = result?.reliability;
 
   return (
     <div className="space-y-6">
@@ -152,18 +191,30 @@ export function ReviewWorkbench({
               What does this statement actually mean?
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Domain-independent analysis across sentiment, comment type, tone, emotion, intent,
-              sarcasm, negation, and dynamic aspects.
+              Domain-independent analysis with verbatim evidence grounding, contextual modifier
+              detection, and prediction reliability scoring.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigateSection(DashboardSection.BatchIngestion)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-[#131B2E] hover:bg-slate-800 border border-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>Open Batch Intelligence</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {result && (
+              <button
+                type="button"
+                onClick={() => onNavigateSection(DashboardSection.ExplainabilityExplorer)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Explainability Explorer</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigateSection(DashboardSection.BatchIngestion)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-[#131B2E] hover:bg-slate-800 border border-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Open Batch Intelligence</span>
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleAnalyze} className="space-y-4">
@@ -173,12 +224,11 @@ export function ReviewWorkbench({
               rows={5}
               value={statementText}
               onChange={(e) => handleTextChange(e.target.value)}
-              placeholder="Enter any sentence, comment, review, or statement to analyze..."
+              placeholder="Enter any sentence, statement, comment, review, or feedback to analyze..."
               className="w-full px-4 py-3 text-sm text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 leading-relaxed"
             />
           </label>
 
-          {/* Optional Example Statements */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-slate-400">Try example:</span>
             {OPTIONAL_STATEMENT_EXAMPLES.map((ex) => (
@@ -272,7 +322,7 @@ export function ReviewWorkbench({
             <div className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-4 space-y-1.5">
               <p className="text-xs font-medium text-slate-400">C. Tone</p>
               <p className="text-sm font-semibold text-white">{result.tone}</p>
-              <p className="text-xs text-slate-400">Delivery & attitude</p>
+              <p className="text-xs text-slate-400">Delivery &amp; attitude</p>
             </div>
 
             <div className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-4 space-y-1.5">
@@ -289,6 +339,105 @@ export function ReviewWorkbench({
               <p className="text-xs text-slate-400">Speaker objective</p>
             </div>
           </section>
+
+          {/* Uncertainty / Abstention / Reliability Section */}
+          {reliability && (
+            <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                <div className="flex items-center gap-2">
+                  {reliability.abstained || reliability.lowConfidenceWarning ? (
+                    <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <h3 className="font-display text-base font-semibold text-white">
+                    Prediction Reliability
+                  </h3>
+                </div>
+                <span className="text-xs font-mono text-slate-400">
+                  {reliability.confidenceCalibrationType === 'calibrated_softmax'
+                    ? 'Calibrated Softmax Probability'
+                    : 'Heuristic Evidence Estimate (Not Calibrated)'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div className="space-y-1">
+                  <p className="text-slate-400">Model Confidence</p>
+                  <p className="text-sm font-mono font-semibold text-white tabular-nums">
+                    {reliability.modelConfidence !== null
+                      ? `${(reliability.modelConfidence * 100).toFixed(1)}%`
+                      : 'Unavailable'}
+                  </p>
+                  <p className="text-slate-400">{reliability.modelConfidenceLabel}</p>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-slate-400">Evidence Strength</p>
+                  <p
+                    className={`text-sm font-semibold ${
+                      reliability.evidenceStrength === 'Strong'
+                        ? 'text-emerald-400'
+                        : reliability.evidenceStrength === 'Moderate'
+                        ? 'text-blue-300'
+                        : 'text-amber-400'
+                    }`}
+                  >
+                    {reliability.evidenceStrength}
+                  </p>
+                  <p className="text-slate-400 font-mono tabular-nums">
+                    Grounded coverage: {(reliability.evidenceCoverageRatio * 100).toFixed(0)}%
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-slate-400">Ambiguous Aspects</p>
+                  <p className="text-sm font-mono font-semibold text-white tabular-nums">
+                    {reliability.ambiguousAspectCount}
+                  </p>
+                  <p className="text-slate-400">
+                    {reliability.lowConfidenceWarning
+                      ? 'Low-confidence warning active'
+                      : 'No low-confidence warning'}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-slate-400">Abstention Status</p>
+                  <p
+                    className={`text-sm font-semibold ${
+                      reliability.abstained ? 'text-amber-400' : 'text-slate-200'
+                    }`}
+                  >
+                    {reliability.abstained ? 'Abstained (Insufficient Evidence)' : 'Active Prediction'}
+                  </p>
+                  {reliability.abstentionReason && (
+                    <p className="text-amber-300 leading-relaxed">{reliability.abstentionReason}</p>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-400 leading-relaxed pt-2 border-t border-slate-800/70">
+                {reliability.confidenceExplanation}
+              </p>
+
+              {reliability.contextualModifiers.length > 0 && (
+                <div className="pt-2 border-t border-slate-800/70 space-y-2 text-xs">
+                  <p className="font-medium text-slate-300">
+                    Detected Contextual Modifiers ({reliability.contextualModifiers.length})
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {reliability.contextualModifiers.map((mod, idx) => (
+                      <div key={idx} className="text-slate-300">
+                        <span className="font-mono text-blue-300">{mod.type}</span> ·{' '}
+                        <span className="font-medium text-white">"{mod.phrase}"</span> — {mod.note}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Uncertainty / Ambiguity Banner if Moderate or High */}
           {(result.uncertaintyLevel !== 'Low' || result.insights.ambiguityNote) && (
@@ -315,11 +464,11 @@ export function ReviewWorkbench({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
               <div>
                 <h3 className="font-display text-base font-semibold text-white">
-                  Interactive Word-Level Explorer
+                  Interactive Word-Level Evidence Explorer
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Click any highlighted phrase to inspect its classification, aspect link, and
-                  provenance
+                  Click any highlighted span or select an aspect row below to inspect its verbatim
+                  evidence and provenance
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs text-slate-400 shrink-0">
@@ -333,6 +482,7 @@ export function ReviewWorkbench({
             <InteractiveWordExplorer
               text={result.originalText}
               spans={result.highlightedSpans}
+              highlightedPhrase={selectedAspectEvidence}
             />
           </section>
 
@@ -341,10 +491,10 @@ export function ReviewWorkbench({
             <section className="lg:col-span-7 bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4">
               <div className="pb-3 border-b border-slate-800/80">
                 <h3 className="font-display text-base font-semibold text-white">
-                  Interpretation & Explanation
+                  Interpretation &amp; Explanation
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Post-classification natural-language interpretation
+                  Evidence-grounded natural-language interpretation
                 </p>
               </div>
 
@@ -384,10 +534,10 @@ export function ReviewWorkbench({
             <section className="lg:col-span-5 bg-[#0D1322] border border-slate-800/90 rounded-xl p-6 space-y-4">
               <div className="pb-3 border-b border-slate-800/80">
                 <h3 className="font-display text-base font-semibold text-white">
-                  Sarcasm, Context & Confidence
+                  Sarcasm, Context &amp; Provenance
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Contextual markers and calibration status
+                  Contextual markers and confidence calibration policy
                 </p>
               </div>
 
@@ -444,18 +594,19 @@ export function ReviewWorkbench({
                 )}
 
                 <div className="flex items-center justify-between gap-2 pt-1">
-                  <dt className="text-slate-400">Model Confidence</dt>
+                  <dt className="text-slate-400">Confidence Status</dt>
                   <dd className="font-medium text-slate-200">
                     {result.languageAnalysis.confidenceScore !== null
-                      ? `${(result.languageAnalysis.confidenceScore * 100).toFixed(1)}%`
-                      : result.languageAnalysis.confidenceStatus}
+                      ? `${(result.languageAnalysis.confidenceScore * 100).toFixed(1)}% · `
+                      : ''}
+                    {result.languageAnalysis.confidenceStatus}
                   </dd>
                 </div>
               </dl>
             </section>
           </div>
 
-          {/* Aspect-Based Sentiment Analysis Table */}
+          {/* Evidence-Grounded Aspect-Based Sentiment Analysis Table */}
           <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-800/80 flex items-center justify-between gap-2">
               <div>
@@ -463,7 +614,7 @@ export function ReviewWorkbench({
                   Aspect-Based Sentiment Analysis
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Explicitly extracted terms separated from inferred aspect categories
+                  Click an aspect row to highlight its supporting evidence span above
                 </p>
               </div>
               <span className="font-mono text-xs text-slate-400 tabular-nums">
@@ -480,45 +631,85 @@ export function ReviewWorkbench({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-[#131B2E] border-b border-slate-800 text-slate-400 font-medium">
-                      <th className="py-3 px-6 whitespace-nowrap">Aspect Term</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Aspect Category</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Extraction Mode</th>
-                      <th className="py-3 px-4">Opinion Expression</th>
-                      <th className="py-3 px-6 whitespace-nowrap">Sentiment</th>
+                      <th className="py-3 px-6 whitespace-nowrap">Aspect</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Sentiment</th>
+                      <th className="py-3 px-4">Opinion &amp; Evidence Phrase</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Evidence / Confidence</th>
+                      <th className="py-3 px-6">Explanation</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
-                    {result.aspects.map((asp) => (
-                      <tr key={asp.id} className="hover:bg-[#11192D]">
-                        <td className="py-3.5 px-6 font-medium text-white whitespace-nowrap">
-                          {asp.aspectTerm ? `"${asp.aspectTerm}"` : 'Implicit (No Term)'}
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap">
-                          {asp.aspectCategory}
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap">
-                          {asp.isImplicit ? 'Inferred Category' : 'Explicit Term'}
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-200">{asp.opinionExpression}</td>
-                        <td className="py-3.5 px-6 whitespace-nowrap">
-                          <SentimentLabel polarity={asp.sentiment} />
-                        </td>
-                      </tr>
-                    ))}
+                    {result.aspects.map((asp) => {
+                      const evidenceKey = asp.evidencePhrase || asp.opinionExpression || asp.aspectTerm;
+                      const isRowActive =
+                        Boolean(selectedAspectEvidence) && selectedAspectEvidence === evidenceKey;
+                      return (
+                        <tr
+                          key={asp.id}
+                          onClick={() =>
+                            setSelectedAspectEvidence(isRowActive ? null : evidenceKey ?? null)
+                          }
+                          className={`cursor-pointer transition-colors ${
+                            isRowActive ? 'bg-blue-500/10' : 'hover:bg-[#11192D]'
+                          }`}
+                        >
+                          <td className="py-3.5 px-6 align-top whitespace-nowrap space-y-0.5">
+                            <p className="font-medium text-white">
+                              {asp.aspectTerm ? `"${asp.aspectTerm}"` : 'Implicit'}
+                            </p>
+                            <p className="text-slate-400">
+                              {asp.aspectCategory} · {asp.isImplicit ? 'Implicit' : 'Explicit'}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap align-top space-y-1">
+                            <SentimentLabel polarity={asp.sentiment} />
+                            {asp.abstained && (
+                              <span className="block text-[11px] text-amber-400">Abstained</span>
+                            )}
+                            {asp.isAmbiguous && !asp.abstained && (
+                              <span className="block text-[11px] text-amber-300">Ambiguous</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 align-top space-y-1 max-w-xs">
+                            <p className="text-slate-200 font-medium">{asp.opinionExpression}</p>
+                            {asp.evidencePhrase && (
+                              <p className="text-blue-300 font-mono text-[11px]">
+                                Verbatim: "{asp.evidencePhrase}"
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap align-top space-y-0.5 tabular-nums">
+                            <p className="text-slate-200 font-medium">
+                              {asp.evidenceStrength ?? 'Strong'}
+                            </p>
+                            <p className="text-slate-400 font-mono">
+                              {asp.confidenceEstimate !== null && asp.confidenceEstimate !== undefined
+                                ? `${(asp.confidenceEstimate * 100).toFixed(0)}% est.`
+                                : '--'}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-6 align-top text-slate-300 max-w-sm leading-relaxed">
+                            {asp.explanation || asp.abstentionReason || '--'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
           </section>
 
-          {/* Explainable AI Feedback & Export Bar */}
+          {/* Human Feedback & Structured Correction Bar */}
           <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-0.5 text-xs">
-                <p className="font-semibold text-white">Prediction Review & Export</p>
+                <p className="font-semibold text-white">
+                  Human Feedback, Structured Corrections &amp; Export
+                </p>
                 <p className="text-slate-400">
-                  Flag inaccurate classifications for dataset preparation (never auto-treated as
-                  verified training labels).
+                  Submit aspect, opinion, sentiment, or extraction corrections to audit mistakes and
+                  run before-vs-after retraining on local TF-IDF models.
                 </p>
               </div>
 
@@ -540,7 +731,7 @@ export function ReviewWorkbench({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-lg transition-colors whitespace-nowrap"
                 >
                   <Flag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Flag Incorrect</span>
+                  <span>Correct Prediction</span>
                 </button>
 
                 <button
@@ -555,22 +746,91 @@ export function ReviewWorkbench({
             </div>
 
             {feedbackOpen && (
-              <div className="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row gap-3">
-                <input
-                  type="text"
-                  value={feedbackNotes}
-                  onChange={(e) => setFeedbackNotes(e.target.value)}
-                  placeholder="Optional note: what should the sentiment, sarcasm, or aspect be?"
-                  className="flex-1 px-3 py-2 text-xs text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                />
-                <button
-                  type="button"
-                  disabled={isSubmittingFeedback}
-                  onClick={() => handleSubmitFeedback(false)}
-                  className="px-4 py-2 text-xs font-medium text-white bg-rose-600 hover:bg-rose-500 rounded-lg transition-colors whitespace-nowrap"
-                >
-                  Submit Flag
-                </button>
+              <div className="pt-4 border-t border-slate-800/80 space-y-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="space-y-1">
+                    <span className="text-slate-400">Correction Type</span>
+                    <select
+                      value={correctionType}
+                      onChange={(e) =>
+                        setCorrectionType(
+                          e.target.value as
+                            | 'sentiment_correction'
+                            | 'aspect_correction'
+                            | 'extraction_error'
+                        )
+                      }
+                      className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                    >
+                      <option value="sentiment_correction">Sentiment Disagreement</option>
+                      <option value="aspect_correction">Aspect / Opinion Correction</option>
+                      <option value="extraction_error">Aspect Extraction Mistake</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="text-slate-400">Corrected Overall Sentiment</span>
+                    <select
+                      value={correctedSentiment}
+                      onChange={(e) => setCorrectedSentiment(e.target.value as OverallSentiment)}
+                      className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                    >
+                      <option value="Positive">Positive</option>
+                      <option value="Negative">Negative</option>
+                      <option value="Neutral">Neutral</option>
+                      <option value="Mixed">Mixed</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="text-slate-400">Original vs Corrected Aspect</span>
+                    <input
+                      type="text"
+                      value={correctedAspect}
+                      onChange={(e) => setCorrectedAspect(e.target.value)}
+                      placeholder="e.g. Thermal Performance"
+                      className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg placeholder:text-slate-500"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={correctedOpinion}
+                    onChange={(e) => setCorrectedOpinion(e.target.value)}
+                    placeholder="Corrected opinion phrase (optional)"
+                    className="px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg placeholder:text-slate-500"
+                  />
+                  <input
+                    type="text"
+                    value={correctedInterpretation}
+                    onChange={(e) => setCorrectedInterpretation(e.target.value)}
+                    placeholder="Corrected interpretation / note (optional)"
+                    className="px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg placeholder:text-slate-500"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex items-center gap-2 text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={extractionIncorrect}
+                      onChange={(e) => setExtractionIncorrect(e.target.checked)}
+                      className="rounded border-slate-700 bg-[#131B2E] text-blue-500"
+                    />
+                    <span>Flag missed or hallucinated aspect extraction</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={isSubmittingFeedback}
+                    onClick={() => handleSubmitFeedback(false)}
+                    className="px-4 py-2 text-xs font-medium text-white bg-rose-600 hover:bg-rose-500 rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    Save Structured Correction
+                  </button>
+                </div>
               </div>
             )}
 

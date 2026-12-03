@@ -1,13 +1,18 @@
 /**
- * AspectIQ 2.0 — Core Inference & NLP Domain Contracts
- * Decouples statement, aspect, conversation, and semantic NLP inference from
- * HTTP routes and persistence layers so locally trained models can be plugged in.
+ * AspectIQ 3.0 — Core Inference, Explainability & Reliability Domain Contracts
+ * Decouples statement, aspect, conversation, discovery, temporal, comparative,
+ * evaluation, and diagnostic models from HTTP routes and persistence layers.
  */
 
 export type OverallSentiment = 'Positive' | 'Negative' | 'Neutral' | 'Mixed';
 export type AspectSentiment = 'Positive' | 'Negative' | 'Neutral';
 export type SarcasmStatus = 'Detected' | 'Uncertain' | 'Not Detected';
 export type UncertaintyLevel = 'Low' | 'Moderate' | 'High';
+export type EvidenceStrength = 'Strong' | 'Moderate' | 'Weak' | 'Insufficient';
+export type ConfidenceCalibrationType =
+  | 'calibrated_softmax'
+  | 'heuristic_evidence_estimate'
+  | 'unavailable';
 
 export type SpanHighlightCategory =
   | 'positive_expression'
@@ -15,7 +20,24 @@ export type SpanHighlightCategory =
   | 'sarcastic_expression'
   | 'aspect'
   | 'negation'
-  | 'emotional_expression';
+  | 'emotional_expression'
+  | 'intensifier'
+  | 'contrast';
+
+export type ContextualMarkerType =
+  | 'negation'
+  | 'double_negative'
+  | 'intensifier'
+  | 'contrast'
+  | 'sarcasm'
+  | 'conditional'
+  | 'implicit_target';
+
+export interface ContextualMarker {
+  type: ContextualMarkerType;
+  phrase: string;
+  note: string;
+}
 
 export interface ExplorerSpan {
   id: string;
@@ -38,6 +60,33 @@ export interface AnalyzedAspectOutput {
   sentiment: AspectSentiment;
   startOffset: number;
   endOffset: number;
+  // AspectIQ 3.0 Evidence-Based Explainability & Uncertainty Fields
+  evidencePhrase?: string;
+  evidenceStartOffset?: number;
+  evidenceEndOffset?: number;
+  explanation?: string;
+  sentimentScore?: number | null;
+  confidenceEstimate?: number | null;
+  confidenceCalibrationType?: ConfidenceCalibrationType;
+  evidenceStrength?: EvidenceStrength;
+  contextualMarkers?: ContextualMarker[];
+  isAmbiguous?: boolean;
+  abstained?: boolean;
+  abstentionReason?: string | null;
+}
+
+export interface PredictionReliabilityReport {
+  modelConfidence: number | null;
+  modelConfidenceLabel: string;
+  confidenceCalibrationType: ConfidenceCalibrationType;
+  confidenceExplanation: string;
+  evidenceStrength: EvidenceStrength;
+  evidenceCoverageRatio: number;
+  lowConfidenceWarning: boolean;
+  ambiguousAspectCount: number;
+  abstained: boolean;
+  abstentionReason: string | null;
+  contextualModifiers: ContextualMarker[];
 }
 
 export interface StatementAnalysisOutput {
@@ -45,6 +94,7 @@ export interface StatementAnalysisOutput {
   statementId: string;
   speaker?: string | null;
   timestamp?: string | null;
+  entity?: string | null;
   originalText: string;
   overallSentiment: OverallSentiment;
   uncertaintyLevel: UncertaintyLevel;
@@ -57,6 +107,7 @@ export interface StatementAnalysisOutput {
   communicationIntent: string;
   aspects: AnalyzedAspectOutput[];
   highlightedSpans: ExplorerSpan[];
+  reliability?: PredictionReliabilityReport;
   languageAnalysis: {
     detectedLanguage: string;
     sarcasmOrIrony: SarcasmStatus;
@@ -81,6 +132,7 @@ export interface BatchStatementInput {
   text: string;
   speaker?: string | null;
   timestamp?: string | null;
+  entity?: string | null;
 }
 
 export interface BatchRowError {
@@ -111,6 +163,7 @@ export interface ConversationMessageAnalysis {
   aspects: AnalyzedAspectOutput[];
   sarcasmOrIrony: SarcasmStatus;
   explanation: string;
+  reliability?: PredictionReliabilityReport;
 }
 
 export interface ConversationAnalysisResult {

@@ -1,7 +1,9 @@
 import {
+  AspectDiscoveryRun,
   BatchAnalysisResult,
   BatchRowError,
   ConversationAnalysisResult,
+  EvaluationLabReport,
   StatementAnalysisOutput,
 } from '../types/absa';
 
@@ -38,11 +40,15 @@ function sanitizeFileSlug(name: string): string {
 export function exportPredictionsCsv(batch: BatchAnalysisResult): void {
   const headers = [
     'statement_id',
+    'entity',
     'speaker',
     'timestamp',
     'original_statement',
     'overall_sentiment',
     'uncertainty_level',
+    'evidence_strength',
+    'model_confidence_estimate',
+    'abstained',
     'comment_types',
     'tone',
     'emotion',
@@ -53,6 +59,7 @@ export function exportPredictionsCsv(batch: BatchAnalysisResult): void {
     'aspect_category',
     'aspect_type',
     'opinion_expression',
+    'evidence_phrase',
     'aspect_sentiment',
     'interpretation',
   ];
@@ -64,11 +71,15 @@ export function exportPredictionsCsv(batch: BatchAnalysisResult): void {
       csvLines.push(
         [
           stmt.statementId,
+          stmt.entity ?? '',
           stmt.speaker ?? '',
           stmt.timestamp ?? '',
           stmt.originalText,
           stmt.overallSentiment,
           stmt.uncertaintyLevel,
+          stmt.reliability?.evidenceStrength ?? '',
+          stmt.reliability?.modelConfidence ?? '',
+          stmt.reliability?.abstained ? 'Yes' : 'No',
           stmt.commentTypes.join('; '),
           stmt.tone,
           stmt.emotion,
@@ -76,6 +87,7 @@ export function exportPredictionsCsv(batch: BatchAnalysisResult): void {
           stmt.languageAnalysis.sarcasmOrIrony,
           stmt.languageAnalysis.containsNegation ? 'Yes' : 'No',
           'No aspect detected',
+          '',
           '',
           '',
           '',
@@ -92,11 +104,15 @@ export function exportPredictionsCsv(batch: BatchAnalysisResult): void {
       csvLines.push(
         [
           stmt.statementId,
+          stmt.entity ?? '',
           stmt.speaker ?? '',
           stmt.timestamp ?? '',
           stmt.originalText,
           stmt.overallSentiment,
           stmt.uncertaintyLevel,
+          asp.evidenceStrength ?? stmt.reliability?.evidenceStrength ?? '',
+          asp.confidenceEstimate ?? stmt.reliability?.modelConfidence ?? '',
+          asp.abstained ? 'Yes' : 'No',
           stmt.commentTypes.join('; '),
           stmt.tone,
           stmt.emotion,
@@ -107,6 +123,7 @@ export function exportPredictionsCsv(batch: BatchAnalysisResult): void {
           asp.aspectCategory,
           asp.isImplicit ? 'Implicit' : 'Explicit',
           asp.opinionExpression,
+          asp.evidencePhrase ?? '',
           asp.sentiment,
           stmt.insights.interpretation,
         ]
@@ -156,7 +173,7 @@ export function exportSummaryReportCsv(batch: BatchAnalysisResult): void {
   const total = batch.totalStatementsAnalyzed;
   const pct = (count: number) => (total > 0 ? `${((count / total) * 100).toFixed(1)}%` : '0.0%');
 
-  lines.push('AspectIQ 2.0 Batch Intelligence Summary');
+  lines.push('AspectIQ 3.0 Batch Intelligence Summary');
   lines.push(['Dataset', batch.datasetName].map(escapeCsvCell).join(','));
   lines.push(['Input Method', batch.inputMethod].map(escapeCsvCell).join(','));
   lines.push(['Analyzed At', batch.analyzedAt].map(escapeCsvCell).join(','));
@@ -194,13 +211,76 @@ export function exportSummaryReportJson(batch: BatchAnalysisResult): void {
   );
 }
 
+export function exportEvaluationLabJson(report: EvaluationLabReport): void {
+  triggerDownload(
+    `aspectiq-eval-lab-${sanitizeFileSlug(report.datasetName)}.json`,
+    JSON.stringify(report, null, 2),
+    'application/json;charset=utf-8'
+  );
+}
+
+export function exportEvaluationLabCsv(report: EvaluationLabReport): void {
+  const headers = [
+    'run_id',
+    'dataset_name',
+    'config_name',
+    'is_api_based',
+    'train_size',
+    'test_size',
+    'accuracy_pct',
+    'precision_macro_pct',
+    'recall_macro_pct',
+    'f1_macro_pct',
+    'aspect_extraction_f1_pct',
+    'aspect_sentiment_pair_f1_pct',
+    'processing_time_ms',
+    'api_calls_used',
+  ];
+  const lines = [headers.join(',')];
+  for (const cfg of report.configs) {
+    lines.push(
+      [
+        report.runId,
+        report.datasetName,
+        cfg.configName,
+        cfg.isApiBased ? 'Yes' : 'No',
+        cfg.trainSize,
+        cfg.testSize,
+        cfg.accuracy,
+        cfg.precisionMacro,
+        cfg.recallMacro,
+        cfg.f1Macro,
+        cfg.aspectExtractionMetrics.available ? cfg.aspectExtractionMetrics.f1Score : 'N/A',
+        cfg.aspectSentimentPairMetrics.available ? cfg.aspectSentimentPairMetrics.f1Score : 'N/A',
+        cfg.processingTimeMs,
+        cfg.apiCallsUsed,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+  }
+  triggerDownload(
+    `aspectiq-eval-lab-${sanitizeFileSlug(report.datasetName)}.csv`,
+    lines.join('\n'),
+    'text/csv;charset=utf-8'
+  );
+}
+
+export function exportAspectDiscoveryJson(run: AspectDiscoveryRun): void {
+  triggerDownload(
+    `aspectiq-aspect-discovery-${sanitizeFileSlug(run.datasetName)}.json`,
+    JSON.stringify(run, null, 2),
+    'application/json;charset=utf-8'
+  );
+}
+
 export function downloadCsvIngestionTemplate(): void {
   const csvRows = [
-    'statement_id,speaker,timestamp,statement',
-    'STMT-001,Customer A,2026-11-18,"The new update looks fantastic, but it has made the application incredibly slow."',
-    'STMT-002,Customer B,2026-11-19,"Wow, another brilliant decision! Now everything is broken."',
-    'STMT-003,Student,2026-11-20,"Your explanation was clear and easy to understand."',
-    'STMT-004,Manager,2026-11-21,"I appreciate your help, but I disagree with your conclusion."',
+    'statement_id,entity,speaker,timestamp,statement',
+    'STMT-001,Phone Alpha,Customer A,2026-11-18,"The new update looks fantastic, but battery endurance drops rapidly."',
+    'STMT-002,Phone Alpha,Customer B,2026-11-19,"Wow, another brilliant decision! Now everything is broken."',
+    'STMT-003,Phone Beta,Customer C,2026-11-20,"Camera quality is crisp and charging speed is remarkably fast."',
+    'STMT-004,Phone Beta,Customer D,2026-11-21,"I appreciate your support team, but I disagree with your conclusion."',
   ];
 
   triggerDownload('aspectiq-batch-template.csv', csvRows.join('\n'), 'text/csv;charset=utf-8');

@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AnalyticsInsightsView } from './components/analytics/AnalyticsInsightsView';
+import { ComparativeIntelligenceView } from './components/comparative/ComparativeIntelligenceView';
 import { ConversationAnalyzerView } from './components/conversation/ConversationAnalyzerView';
+import { SystemDiagnosticsView } from './components/diagnostics/SystemDiagnosticsView';
+import { AspectDiscoveryView } from './components/discovery/AspectDiscoveryView';
+import { ExplainabilityExplorerView } from './components/explainability/ExplainabilityExplorerView';
 import { AnalysisHistoryView } from './components/history/AnalysisHistoryView';
 import { BatchIntelligenceView } from './components/ingestion/BatchIntelligenceView';
 import { WelcomeLandingView } from './components/landing/WelcomeLandingView';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { ModelBenchmarksView } from './components/models/ModelBenchmarksView';
+import { TemporalIntelligenceView } from './components/temporal/TemporalIntelligenceView';
 import { ReviewWorkbench } from './components/workbench/ReviewWorkbench';
 import { WorkspaceSelectionView } from './components/workspace/WorkspaceSelectionView';
 import { exportPredictionsCsv } from './services/reportExport';
@@ -94,6 +98,13 @@ export default function App() {
     navigateTo({ layer: 'module', section: DashboardSection.Workbench });
   };
 
+  const handleOpenExplainability = (stmt: StatementAnalysisOutput) => {
+    setReopenedStatement(stmt);
+    setStatementDraft(stmt.originalText);
+    setStatementResult(stmt);
+    navigateTo({ layer: 'module', section: DashboardSection.ExplainabilityExplorer });
+  };
+
   const handleReopenBatch = (batch: BatchAnalysisResult) => {
     setActiveBatch(batch);
     navigateTo({ layer: 'module', section: DashboardSection.BatchIngestion });
@@ -127,7 +138,7 @@ export default function App() {
     );
   }
 
-  // Layer 3: Existing Application Modules
+  // Layer 3: Application Workspaces (10 Modules)
   const activeSection = route.section;
 
   return (
@@ -185,22 +196,46 @@ export default function App() {
             />
           )}
 
-          {activeSection === DashboardSection.Benchmarks && <ModelBenchmarksView />}
-
-          {activeSection === DashboardSection.Analytics && (
-            <AnalyticsInsightsView
+          {activeSection === DashboardSection.AspectDiscovery && (
+            <AspectDiscoveryView
               activeBatch={activeBatch}
               onNavigate={handleSelectModule}
             />
           )}
 
+          {activeSection === DashboardSection.TemporalIntelligence && (
+            <TemporalIntelligenceView
+              activeBatch={activeBatch}
+              onNavigate={handleSelectModule}
+            />
+          )}
+
+          {activeSection === DashboardSection.ComparativeIntelligence && (
+            <ComparativeIntelligenceView
+              activeBatch={activeBatch}
+              onNavigate={handleSelectModule}
+            />
+          )}
+
+          {activeSection === DashboardSection.ExplainabilityExplorer && (
+            <ExplainabilityExplorerView
+              activeStatement={statementResult}
+              onNavigateSection={handleSelectModule}
+            />
+          )}
+
+          {activeSection === DashboardSection.Benchmarks && <ModelBenchmarksView />}
+
           {activeSection === DashboardSection.History && (
             <AnalysisHistoryView
               onReopenStatement={handleReopenStatement}
+              onOpenExplainability={handleOpenExplainability}
               onReopenBatch={handleReopenBatch}
               onReopenConversation={handleReopenConversation}
             />
           )}
+
+          {activeSection === DashboardSection.Diagnostics && <SystemDiagnosticsView />}
         </main>
       </div>
     </div>

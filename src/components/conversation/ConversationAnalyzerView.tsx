@@ -665,8 +665,16 @@ export function ConversationAnalyzerView({
                         <p className="leading-relaxed">{m.text}</p>
                         <p className="text-slate-400">{m.explanation}</p>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                      <td className="py-3.5 px-4 whitespace-nowrap align-top space-y-1">
                         <SentimentLabel polarity={m.sentiment} />
+                        {m.reliability && (
+                          <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                            {m.reliability.evidenceStrength}
+                            {m.reliability.modelConfidence !== null
+                              ? ` · ${(m.reliability.modelConfidence * 100).toFixed(0)}%`
+                              : ''}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 align-top space-y-0.5">
                         <p className="font-medium text-slate-200">{m.commentTypes.join(', ')}</p>

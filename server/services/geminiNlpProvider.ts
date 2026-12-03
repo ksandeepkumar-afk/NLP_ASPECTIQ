@@ -5,6 +5,8 @@
  */
 
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { enrichAspectsAndReliability } from '../nlp/explainabilityEngine.ts';
+import { historyDb } from '../storage/database.ts';
 import type {
   AnalyzedAspectOutput,
   AspectSentiment,
@@ -176,7 +178,8 @@ Classify each statement across INDEPENDENT dimensions — never conflate sentime
 
 7. CONTEXT, SARCASM & WORD-LEVEL EXPLORER SPANS:
    - Evaluate sarcasmOrIrony ("Detected" | "Uncertain" | "Not Detected"), containsNegation, and containsDoubleNegative.
-   - In keyExpressions, list exact verbatim substrings from the statement that carry clear analytical signal (positive_expression, negative_expression, sarcastic_expression, emotional_expression) with a concise classification and explanation. Only include spans you have high signal for; never pad with filler words.`;
+   - In keyExpressions, list exact verbatim substrings from the statement that carry clear analytical signal (positive_expression, negative_expression, sarcastic_expression, emotional_expression) with a concise classification and explanation. Only include spans you have high signal for; never pad with filler words.
+   - For each aspect, provide evidencePhrase (an exact verbatim substring from the statement containing the aspect and/or its opinion) and explanation (grounded in the actual words of the statement).`;
 
 const RESPONSE_SCHEMA = {
   type: Type.ARRAY,
@@ -225,6 +228,8 @@ const RESPONSE_SCHEMA = {
             isImplicit: { type: Type.BOOLEAN },
             opinionExpression: { type: Type.STRING },
             sentiment: { type: Type.STRING },
+            evidencePhrase: { type: Type.STRING },
+            explanation: { type: Type.STRING },
           },
         },
       },
@@ -516,6 +521,8 @@ interface RawGeminiStatementResult {
     isImplicit?: boolean;
     opinionExpression?: string;
     sentiment?: string;
+    evidencePhrase?: string;
+    explanation?: string;
   }>;
   keyExpressions?: Array<{
     phrase?: string;
@@ -569,6 +576,7 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
     let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
     let lastError: unknown = null;
 
+    const chunkStarted = performance.now();
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         const requestPromise = ai.models.generateContent({
@@ -587,6 +595,20 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
           },
         });
         response = await withTimeout(requestPromise, REQUEST_TIMEOUT_MS);
+        const usage = response.usageMetadata;
+        try {
+          historyDb.logApiDiagnostic({
+            operation: chunk.length === 1 ? 'analyze_statement' : `analyze_batch_chunk(${chunk.length})`,
+            modelName: GEMINI_MODEL,
+            status: 'success',
+            latencyMs: performance.now() - chunkStarted,
+            promptTokens: usage?.promptTokenCount ?? null,
+            outputTokens: usage?.candidatesTokenCount ?? null,
+            errorMessage: null,
+          });
+        } catch {
+          // Diagnostics logging must never interrupt inference
+        }
         break;
       } catch (err) {
         lastError = err;
@@ -597,6 +619,19 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
           msg.includes('UNAVAILABLE') ||
           msg.includes('RESOURCE_EXHAUSTED');
         if (!isTransient || attempt === 2) {
+          try {
+            historyDb.logApiDiagnostic({
+              operation: chunk.length === 1 ? 'analyze_statement' : `analyze_batch_chunk(${chunk.length})`,
+              modelName: GEMINI_MODEL,
+              status: 'error',
+              latencyMs: performance.now() - chunkStarted,
+              promptTokens: null,
+              outputTokens: null,
+              errorMessage: msg.slice(0, 300),
+            });
+          } catch {
+            // Ignore logging error
+          }
           throw err;
         }
         await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
@@ -635,7 +670,12 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
       if (!matchedInput) continue;
 
       const rawAspects = Array.isArray(item.aspects) ? item.aspects : [];
-      const cleanedAspects: AnalyzedAspectOutput[] = [];
+      const candidateAspects: Array<
+        AnalyzedAspectOutput & {
+          rawEvidencePhrase?: string | null;
+          rawExplanation?: string | null;
+        }
+      > = [];
 
       for (let aIdx = 0; aIdx < rawAspects.length; aIdx += 1) {
         const rawAsp = rawAspects[aIdx];
@@ -660,12 +700,11 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
         if (term && offsets.endOffset > offsets.startOffset) {
           term = matchedInput.text.slice(offsets.startOffset, offsets.endOffset);
         } else if (term && offsets.endOffset === 0) {
-          // Term was not found verbatim in original text -> treat as implicit aspect category
           term = null;
           isImplicit = true;
         }
 
-        cleanedAspects.push({
+        candidateAspects.push({
           id: `${matchedInput.statementId}-asp-${aIdx + 1}`,
           aspectTerm: term,
           aspectCategory: category || term || 'General',
@@ -674,6 +713,10 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
           sentiment: normalizeAspectSentiment(rawAsp.sentiment),
           startOffset: offsets.startOffset,
           endOffset: offsets.endOffset,
+          rawEvidencePhrase:
+            typeof rawAsp.evidencePhrase === 'string' ? rawAsp.evidencePhrase.trim() : null,
+          rawExplanation:
+            typeof rawAsp.explanation === 'string' ? rawAsp.explanation.trim() : null,
         });
       }
 
@@ -685,9 +728,36 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
         'Other'
       );
 
+      const overallSentiment = normalizeOverallSentiment(item.overallSentiment);
+      const uncertaintyLevel = normalizeUncertainty(item.uncertaintyLevel);
+      const uncertaintyReason = sanitizeOptionalNote(item.uncertaintyReason);
+      const sarcasmOrIrony = normalizeSarcasm(item.sarcasmOrIrony);
+      const sarcasmNote = sanitizeOptionalNote(item.sarcasmNote);
       const containsNegation = Boolean(item.containsNegation);
       const containsDoubleNegative = Boolean(item.containsDoubleNegative);
       const rawExpressions = Array.isArray(item.keyExpressions) ? item.keyExpressions : [];
+
+      const initialSpans = buildExplorerSpans(
+        matchedInput.statementId,
+        matchedInput.text,
+        candidateAspects,
+        rawExpressions,
+        containsNegation
+      );
+
+      const { aspects: cleanedAspects, reliability } = enrichAspectsAndReliability({
+        text: matchedInput.text,
+        overallSentiment,
+        uncertaintyLevel,
+        uncertaintyReason,
+        sarcasmOrIrony,
+        sarcasmNote,
+        containsNegation,
+        containsDoubleNegative,
+        aspects: candidateAspects,
+        highlightedSpans: initialSpans,
+      });
+
       const highlightedSpans = buildExplorerSpans(
         matchedInput.statementId,
         matchedInput.text,
@@ -700,10 +770,11 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
         statementId: matchedInput.statementId,
         speaker: matchedInput.speaker ?? null,
         timestamp: matchedInput.timestamp ?? null,
+        entity: matchedInput.entity ?? null,
         originalText: matchedInput.text,
-        overallSentiment: normalizeOverallSentiment(item.overallSentiment),
-        uncertaintyLevel: normalizeUncertainty(item.uncertaintyLevel),
-        uncertaintyReason: sanitizeOptionalNote(item.uncertaintyReason),
+        overallSentiment,
+        uncertaintyLevel,
+        uncertaintyReason,
         explanation:
           typeof item.explanation === 'string' && item.explanation.trim()
             ? item.explanation.trim()
@@ -715,19 +786,20 @@ export class GeminiNlpInferenceProvider implements StatementInferenceProvider {
         communicationIntent,
         aspects: cleanedAspects,
         highlightedSpans,
+        reliability,
         languageAnalysis: {
           detectedLanguage:
             typeof item.detectedLanguage === 'string' && item.detectedLanguage.trim()
               ? item.detectedLanguage.trim()
               : 'English',
-          sarcasmOrIrony: normalizeSarcasm(item.sarcasmOrIrony),
-          sarcasmNote: sanitizeOptionalNote(item.sarcasmNote),
+          sarcasmOrIrony,
+          sarcasmNote,
           containsNegation,
           containsDoubleNegative,
           negationNote: sanitizeOptionalNote(item.negationNote),
           figurativeOrImplicitNote: sanitizeOptionalNote(item.figurativeOrImplicitNote),
-          confidenceScore: null,
-          confidenceStatus: 'Confidence not calibrated (API LLM)',
+          confidenceScore: reliability.modelConfidence,
+          confidenceStatus: reliability.modelConfidenceLabel,
         },
         insights: {
           interpretation:

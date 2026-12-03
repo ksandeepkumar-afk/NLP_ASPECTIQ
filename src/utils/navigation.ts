@@ -11,17 +11,22 @@ export const MODULE_PATHS: Record<DashboardSection, string> = {
   [DashboardSection.Workbench]: '/workspace/statement-analyzer',
   [DashboardSection.BatchIngestion]: '/workspace/batch-intelligence',
   [DashboardSection.Conversation]: '/workspace/conversation-analyzer',
+  [DashboardSection.AspectDiscovery]: '/workspace/aspect-discovery',
+  [DashboardSection.TemporalIntelligence]: '/workspace/temporal-intelligence',
+  [DashboardSection.ComparativeIntelligence]: '/workspace/comparative-intelligence',
+  [DashboardSection.ExplainabilityExplorer]: '/workspace/explainability-explorer',
   [DashboardSection.Benchmarks]: '/workspace/model-comparison',
-  [DashboardSection.Analytics]: '/workspace/analytics-insights',
   [DashboardSection.History]: '/workspace/analysis-history',
+  [DashboardSection.Diagnostics]: '/workspace/diagnostics',
 };
 
-const PATH_TO_SECTION = new Map<string, DashboardSection>(
-  (Object.entries(MODULE_PATHS) as Array<[DashboardSection, string]>).map(([section, path]) => [
-    path,
-    section,
-  ])
-);
+const PATH_TO_SECTION = new Map<string, DashboardSection>([
+  ...(Object.entries(MODULE_PATHS) as Array<[DashboardSection, string]>).map(
+    ([section, path]) => [path, section] as [string, DashboardSection]
+  ),
+  ['/workspace/evaluation-lab', DashboardSection.Benchmarks],
+  ['/workspace/analytics-insights', DashboardSection.TemporalIntelligence],
+]);
 
 export function parseRouteFromLocation(pathname: string = window.location.pathname): RouteState {
   const normalized = pathname.replace(/\/+$/, '') || '/';
@@ -39,7 +44,6 @@ export function parseRouteFromLocation(pathname: string = window.location.pathna
     return { layer: 'module', section: matchedSection };
   }
 
-  // Graceful fallback to welcome page for unknown paths
   return { layer: 'welcome', section: DashboardSection.Workbench };
 }
 

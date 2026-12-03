@@ -1,13 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  computeFeedbackAnalytics,
+  runAdaptiveFeedbackEvaluation,
+  runEvaluationLabSuite,
+} from '../evaluation/evaluationLab.ts';
+import {
+  computeAspectSentimentPairMetrics,
   computeClassificationMetrics,
   computeSpanExtractionMetrics,
 } from '../evaluation/metrics.ts';
 import { trainAndEvaluateTfidfLogisticRegression } from '../models/tfidfLogisticRegression.ts';
+import {
+  enrichAspectsAndReliability,
+  extractStatementContextualMarkers,
+} from '../nlp/explainabilityEngine.ts';
+import { parseStrictTimestamp, runTemporalAnalysis } from '../nlp/temporalEngine.ts';
 import { computeBatchAggregations } from '../routes/absaRoutes.ts';
+import {
+  compareStatementGroups,
+  runLocalDeterministicComparisonPass,
+} from '../services/comparativeService.ts';
 import type { StatementAnalysisOutput } from '../services/inferenceProvider.ts';
 import { historyDb } from '../storage/database.ts';
+import { ANNOTATED_ABSA_BENCHMARK_CORPUS } from '../../src/data/sampleDataset.ts';
 import { DashboardSection } from '../../src/types/absa.ts';
 import {
   getPathForRoute,
@@ -15,39 +31,398 @@ import {
   parseRouteFromLocation,
 } from '../../src/utils/navigation.ts';
 
-test('computeClassificationMetrics computes exact accuracy, macro P/R/F1, and confusion matrix', () => {
+function makeBaseStatement(
+  overrides: Partial<StatementAnalysisOutput> & { statementId: string; originalText: string }
+): StatementAnalysisOutput {
+  return {
+    analysisId: overrides.analysisId ?? overrides.statementId,
+    overallSentiment: 'Neutral',
+    uncertaintyLevel: 'Low',
+    uncertaintyReason: null,
+    explanation: 'Test record.',
+    commentTypes: ['Product Review'],
+    tone: 'Neutral',
+    emotion: 'Neutral / None',
+    primaryEmotion: null,
+    communicationIntent: 'Evaluate',
+    aspects: [],
+    highlightedSpans: [],
+    languageAnalysis: {
+      detectedLanguage: 'English',
+      sarcasmOrIrony: 'Not Detected',
+      sarcasmNote: null,
+      containsNegation: false,
+      containsDoubleNegative: false,
+      negationNote: null,
+      figurativeOrImplicitNote: null,
+      confidenceScore: null,
+      confidenceStatus: 'Heuristic estimate',
+    },
+    insights: {
+      interpretation: 'Test interpretation.',
+      positiveExpressions: [],
+      negativeExpressions: [],
+      ambiguityNote: null,
+    },
+    ...overrides,
+  };
+}
+
+test('computeClassificationMetrics computes exact accuracy, macro P/R/F1, per-class metrics, and confusion matrix', () => {
   const yTrue = ['Positive', 'Positive', 'Negative', 'Negative', 'Neutral', 'Neutral'];
   const yPred = ['Positive', 'Negative', 'Negative', 'Negative', 'Neutral', 'Positive'];
 
   const report = computeClassificationMetrics(yTrue, yPred, ['Positive', 'Negative', 'Neutral']);
 
-  // 4/6 = 66.67%
   assert.equal(report.accuracy, 66.67);
   assert.deepEqual(report.confusionMatrix, [
-    [1, 1, 0], // True Positive: 1 pred Pos, 1 pred Neg
-    [0, 2, 0], // True Negative: 2 pred Neg
-    [1, 0, 1], // True Neutral: 1 pred Pos, 1 pred Neu
+    [1, 1, 0],
+    [0, 2, 0],
+    [1, 0, 1],
   ]);
+  assert.equal(report.perClass.length, 3);
   assert.ok(report.precisionMacro > 0 && report.precisionMacro <= 100);
   assert.ok(report.recallMacro > 0 && report.recallMacro <= 100);
   assert.ok(report.f1Macro > 0 && report.f1Macro <= 100);
 });
 
-test('computeSpanExtractionMetrics computes aspect span precision, recall, and F1', () => {
+test('computeSpanExtractionMetrics and computeAspectSentimentPairMetrics compute exact P/R/F1', () => {
   const gold = [
     ['camera', 'battery'],
     ['food quality', 'service'],
   ];
   const pred = [
-    ['Camera', 'display'], // 1 TP ('camera'), 1 FP ('display'), 1 FN ('battery')
-    ['food quality', 'service'], // 2 TP, 0 FP, 0 FN
+    ['Camera', 'display'],
+    ['food quality', 'service'],
   ];
 
   const metrics = computeSpanExtractionMetrics(gold, pred);
-  // Total TP = 3, FP = 1, FN = 1 -> P=75.00, R=75.00, F1=75.00
   assert.equal(metrics.precision, 75);
   assert.equal(metrics.recall, 75);
   assert.equal(metrics.f1Score, 75);
+
+  const pairMetrics = computeAspectSentimentPairMetrics(
+    [
+      [
+        { aspect: 'camera', sentiment: 'Positive' },
+        { aspect: 'battery', sentiment: 'Negative' },
+      ],
+    ],
+    [
+      [
+        { aspect: 'Camera', sentiment: 'Positive' },
+        { aspect: 'battery', sentiment: 'Positive' },
+      ],
+    ]
+  );
+  assert.equal(pairMetrics.precision, 50);
+  assert.equal(pairMetrics.recall, 50);
+  assert.equal(pairMetrics.f1Score, 50);
+});
+
+test('explainabilityEngine enforces verbatim evidence grounding, suppresses hallucinations, detects contextual markers, and abstains when insufficient', () => {
+  const text = 'The display is very crisp, however the battery is not terrible at all.';
+  const markers = extractStatementContextualMarkers({
+    text,
+    sarcasmOrIrony: 'Not Detected',
+    sarcasmNote: null,
+    containsDoubleNegative: true,
+  });
+
+  assert.ok(markers.some((m) => m.type === 'intensifier' && m.phrase.toLowerCase() === 'very'));
+  assert.ok(markers.some((m) => m.type === 'contrast' && m.phrase.toLowerCase() === 'however'));
+  assert.ok(markers.some((m) => m.type === 'negation' && m.phrase.toLowerCase() === 'not'));
+  assert.ok(markers.some((m) => m.type === 'double_negative'));
+
+  const enriched = enrichAspectsAndReliability({
+    text,
+    overallSentiment: 'Mixed',
+    uncertaintyLevel: 'Low',
+    uncertaintyReason: null,
+    sarcasmOrIrony: 'Not Detected',
+    sarcasmNote: null,
+    containsNegation: true,
+    containsDoubleNegative: true,
+    aspects: [
+      {
+        id: 'A1',
+        aspectTerm: 'display',
+        aspectCategory: 'Display',
+        isImplicit: false,
+        opinionExpression: 'very crisp',
+        sentiment: 'Positive',
+        startOffset: 4,
+        endOffset: 11,
+      },
+      {
+        id: 'A-FAKE',
+        aspectTerm: 'unicorn_horn',
+        aspectCategory: 'Imaginary',
+        isImplicit: false,
+        opinionExpression: 'completely invisible phantom phrase',
+        sentiment: 'Negative',
+        startOffset: 0,
+        endOffset: 0,
+      },
+    ],
+    highlightedSpans: [
+      {
+        id: 'SP1',
+        phrase: 'display',
+        category: 'aspect',
+        classification: 'Aspect',
+        associatedAspect: 'Display',
+        explanation: 'Explicit aspect.',
+        attributionSource: 'Verified Span Match',
+        startOffset: 4,
+        endOffset: 11,
+      },
+    ],
+  });
+
+  assert.equal(enriched.aspects.length, 1);
+  assert.equal(enriched.aspects[0].aspectTerm, 'display');
+  assert.ok(
+    enriched.aspects[0].evidencePhrase &&
+      text.toLowerCase().includes(enriched.aspects[0].evidencePhrase.toLowerCase())
+  );
+  assert.equal(enriched.reliability.confidenceCalibrationType, 'heuristic_evidence_estimate');
+  assert.equal(enriched.reliability.abstained, false);
+
+  const abstainedRes = enrichAspectsAndReliability({
+    text: 'Ok.',
+    overallSentiment: 'Neutral',
+    uncertaintyLevel: 'High',
+    uncertaintyReason: 'Single short token lacks aspect/opinion evidence.',
+    sarcasmOrIrony: 'Not Detected',
+    sarcasmNote: null,
+    containsNegation: false,
+    containsDoubleNegative: false,
+    aspects: [],
+    highlightedSpans: [],
+  });
+
+  assert.equal(abstainedRes.reliability.evidenceStrength, 'Insufficient');
+  assert.equal(abstainedRes.reliability.abstained, true);
+  assert.ok(abstainedRes.reliability.abstentionReason);
+});
+
+test('temporalEngine strictly parses dates, tracks invalid dates without fabrication, detects deteriorating aspects and spikes', () => {
+  assert.ok(parseStrictTimestamp('2026-11-18') instanceof Date);
+  assert.equal(parseStrictTimestamp('not-a-date'), null);
+  assert.equal(parseStrictTimestamp('12345'), null);
+
+  const statements: StatementAnalysisOutput[] = [
+    makeBaseStatement({
+      statementId: 'T1',
+      timestamp: '2026-11-01',
+      originalText: 'Battery life was great on day one.',
+      overallSentiment: 'Positive',
+      aspects: [
+        {
+          id: 'a1',
+          aspectTerm: 'battery',
+          aspectCategory: 'Battery',
+          isImplicit: false,
+          opinionExpression: 'great',
+          sentiment: 'Positive',
+          startOffset: 0,
+          endOffset: 7,
+          evidencePhrase: 'Battery life was great',
+        },
+      ],
+    }),
+    makeBaseStatement({
+      statementId: 'T2',
+      timestamp: '2026-11-02',
+      originalText: 'Battery held up well during travel.',
+      overallSentiment: 'Positive',
+      aspects: [
+        {
+          id: 'a2',
+          aspectTerm: 'battery',
+          aspectCategory: 'Battery',
+          isImplicit: false,
+          opinionExpression: 'held up well',
+          sentiment: 'Positive',
+          startOffset: 0,
+          endOffset: 7,
+          evidencePhrase: 'Battery held up well',
+        },
+      ],
+    }),
+    makeBaseStatement({
+      statementId: 'T3',
+      timestamp: '2026-11-10',
+      originalText: 'Battery drains fast now.',
+      overallSentiment: 'Negative',
+      aspects: [
+        {
+          id: 'a3',
+          aspectTerm: 'battery',
+          aspectCategory: 'Battery',
+          isImplicit: false,
+          opinionExpression: 'drains fast',
+          sentiment: 'Negative',
+          startOffset: 0,
+          endOffset: 7,
+          evidencePhrase: 'Battery drains fast',
+        },
+      ],
+    }),
+    makeBaseStatement({
+      statementId: 'T4',
+      timestamp: '2026-11-15',
+      originalText: 'Battery overheats and drains constantly.',
+      overallSentiment: 'Negative',
+      aspects: [
+        {
+          id: 'a4',
+          aspectTerm: 'battery',
+          aspectCategory: 'Battery',
+          isImplicit: false,
+          opinionExpression: 'overheats',
+          sentiment: 'Negative',
+          startOffset: 0,
+          endOffset: 7,
+          evidencePhrase: 'Battery overheats',
+        },
+      ],
+    }),
+    makeBaseStatement({
+      statementId: 'T5',
+      timestamp: '2026-11-15',
+      originalText: 'Battery is terrible after update.',
+      overallSentiment: 'Negative',
+      aspects: [
+        {
+          id: 'a5',
+          aspectTerm: 'battery',
+          aspectCategory: 'Battery',
+          isImplicit: false,
+          opinionExpression: 'terrible',
+          sentiment: 'Negative',
+          startOffset: 0,
+          endOffset: 7,
+          evidencePhrase: 'Battery is terrible',
+        },
+      ],
+    }),
+    makeBaseStatement({
+      statementId: 'T-BAD-DATE',
+      timestamp: 'invalid-date-string',
+      originalText: 'Missing valid date.',
+      overallSentiment: 'Neutral',
+    }),
+  ];
+
+  const report = runTemporalAnalysis({ statements, granularity: 'day' });
+  assert.equal(report.totalRecordsInspected, 6);
+  assert.equal(report.parsedTimestampCount, 5);
+  assert.equal(report.missingTimestampCount, 1);
+  assert.deepEqual(report.invalidTimestampExamples, ['invalid-date-string']);
+  assert.equal(report.earliestDate, '2026-11-01');
+  assert.equal(report.latestDate, '2026-11-15');
+  assert.ok(report.emergingNegativeAspects.some((a) => a.aspectCategory === 'Battery'));
+  assert.ok(report.recurringComplaints.some((c) => c.aspectCategory === 'Battery'));
+});
+
+test('comparativeService compares API vs local Clause-Scoped NB outputs cleanly', () => {
+  const apiStatements: StatementAnalysisOutput[] = [
+    makeBaseStatement({
+      statementId: 'C1',
+      originalText: 'The camera is crisp, but battery life is awful.',
+      overallSentiment: 'Mixed',
+      aspects: [
+        {
+          id: 'ca1',
+          aspectTerm: 'camera',
+          aspectCategory: 'Camera',
+          isImplicit: false,
+          opinionExpression: 'crisp',
+          sentiment: 'Positive',
+          startOffset: 4,
+          endOffset: 10,
+          evidencePhrase: 'camera is crisp',
+          evidenceStrength: 'Strong',
+        },
+        {
+          id: 'ca2',
+          aspectTerm: 'battery',
+          aspectCategory: 'Battery',
+          isImplicit: false,
+          opinionExpression: 'awful',
+          sentiment: 'Negative',
+          startOffset: 25,
+          endOffset: 32,
+          evidencePhrase: 'battery life is awful',
+          evidenceStrength: 'Strong',
+        },
+      ],
+    }),
+  ];
+
+  const localRows = runLocalDeterministicComparisonPass(apiStatements);
+  assert.equal(localRows.length, 1);
+  assert.equal(localRows[0].reliability?.confidenceCalibrationType, 'calibrated_softmax');
+
+  const cmp = compareStatementGroups({
+    mode: 'configs',
+    leftLabel: 'Gemini API',
+    rightLabel: 'Local Clause NB',
+    leftStatements: apiStatements,
+    rightStatements: localRows,
+  });
+
+  assert.equal(cmp.left.statementCount, 1);
+  assert.equal(cmp.right.statementCount, 1);
+  assert.ok(cmp.aspectComparison.length >= 1);
+});
+
+test('evaluationLab runs leak-free multi-config suite and adaptive feedback retraining without polluting history', async () => {
+  const labReport = await runEvaluationLabSuite({
+    datasetName: 'Deterministic Test Annotated Corpus',
+    samples: ANNOTATED_ABSA_BENCHMARK_CORPUS,
+    epochs: 20,
+    includeGeminiEval: false,
+  });
+
+  assert.equal(labReport.totalSamples, 30);
+  assert.equal(labReport.configs.length, 2);
+  assert.ok(labReport.leakageCheckNote.includes('Zero-leakage check passed'));
+  assert.equal(labReport.configs[0].aspectExtractionMetrics.available, false);
+  assert.equal(labReport.configs[1].aspectExtractionMetrics.available, true);
+  assert.equal(labReport.configs[1].aspectSentimentPairMetrics.available, true);
+
+  // Save a synthetic feedback correction, verify analytics + adaptive retraining, then clean up
+  const savedFb = historyDb.saveFeedback({
+    analysisId: 'STMT-TEST',
+    inputText: 'The battery backup is disappointing and drains rapidly.',
+    predictedSentiment: 'Neutral',
+    isCorrect: false,
+    reportedIssue: 'Missed negative polarity',
+    notes: 'Unit test correction',
+    feedbackType: 'sentiment_correction',
+    originalAspect: 'battery',
+    correctedAspect: 'battery',
+    correctedSentiment: 'Negative',
+  });
+
+  try {
+    const analytics = computeFeedbackAnalytics();
+    assert.ok(analytics.totalFeedback >= 1);
+    assert.ok(analytics.sentimentDisagreementCount >= 1);
+
+    const adaptive = runAdaptiveFeedbackEvaluation({
+      datasetName: 'Adaptive Unit Test',
+      baseSamples: ANNOTATED_ABSA_BENCHMARK_CORPUS.map(({ text, label }) => ({ text, label })),
+      epochs: 20,
+    });
+    assert.ok(adaptive.correctionSamplesAdded >= 1);
+    assert.ok(adaptive.leakageGuarantee.includes('Zero-leakage enforced'));
+  } finally {
+    historyDb.deleteFeedback(savedFb.id);
+  }
 });
 
 test('trainAndEvaluateTfidfLogisticRegression trains on labeled split and rejects tiny datasets', () => {
@@ -104,19 +479,12 @@ test('trainAndEvaluateTfidfLogisticRegression trains on labeled split and reject
 
 test('computeBatchAggregations summarizes sentiment, sarcasm, negation, and aspects accurately', () => {
   const sampleOutputs: StatementAnalysisOutput[] = [
-    {
+    makeBaseStatement({
       analysisId: 'T1',
       statementId: 'S1',
       originalText: 'Lightweight laptop, poor battery.',
       overallSentiment: 'Mixed',
-      uncertaintyLevel: 'Low',
-      uncertaintyReason: null,
-      explanation: 'Mixed praise and complaint.',
       commentTypes: ['Product Review', 'Complaint'],
-      tone: 'Analytical',
-      emotion: 'Frustration',
-      primaryEmotion: 'Frustration',
-      communicationIntent: 'Evaluate',
       aspects: [
         {
           id: 'A1',
@@ -139,40 +507,13 @@ test('computeBatchAggregations summarizes sentiment, sarcasm, negation, and aspe
           endOffset: 27,
         },
       ],
-      highlightedSpans: [],
-      languageAnalysis: {
-        detectedLanguage: 'English',
-        sarcasmOrIrony: 'Not Detected',
-        sarcasmNote: null,
-        containsNegation: false,
-        containsDoubleNegative: false,
-        negationNote: null,
-        figurativeOrImplicitNote: null,
-        confidenceScore: null,
-        confidenceStatus: 'Confidence not calibrated (API LLM)',
-      },
-      insights: {
-        interpretation: 'Mixed product review.',
-        positiveExpressions: ['Lightweight'],
-        negativeExpressions: ['poor'],
-        ambiguityNote: null,
-      },
-    },
-    {
+    }),
+    makeBaseStatement({
       analysisId: 'T2',
       statementId: 'S2',
       originalText: 'Wow, not bad at all.',
       overallSentiment: 'Positive',
       uncertaintyLevel: 'Moderate',
-      uncertaintyReason: 'Litotes expression.',
-      explanation: 'Negated negative indicates positive approval.',
-      commentTypes: ['Compliment'],
-      tone: 'Playful',
-      emotion: 'Satisfaction',
-      primaryEmotion: 'Satisfaction',
-      communicationIntent: 'Praise',
-      aspects: [],
-      highlightedSpans: [],
       languageAnalysis: {
         detectedLanguage: 'English',
         sarcasmOrIrony: 'Detected',
@@ -184,13 +525,7 @@ test('computeBatchAggregations summarizes sentiment, sarcasm, negation, and aspe
         confidenceScore: null,
         confidenceStatus: 'Confidence not calibrated (API LLM)',
       },
-      insights: {
-        interpretation: 'Positive understatement.',
-        positiveExpressions: ['not bad at all'],
-        negativeExpressions: [],
-        ambiguityNote: null,
-      },
-    },
+    }),
   ];
 
   const agg = computeBatchAggregations(sampleOutputs);
@@ -206,39 +541,13 @@ test('computeBatchAggregations summarizes sentiment, sarcasm, negation, and aspe
 
 test('historyDb persists, queries, and deletes statement analyses cleanly', () => {
   const testId = `TEST-STMT-${Date.now()}`;
-  const sample: StatementAnalysisOutput = {
+  const sample = makeBaseStatement({
     analysisId: testId,
     statementId: testId,
     originalText: 'Unique unit test verification sentence for AspectIQ SQLite repository.',
     overallSentiment: 'Neutral',
-    uncertaintyLevel: 'Low',
-    uncertaintyReason: null,
-    explanation: 'Test record.',
     commentTypes: ['Factual Statement'],
-    tone: 'Neutral',
-    emotion: 'Neutral / None',
-    primaryEmotion: null,
-    communicationIntent: 'Inform',
-    aspects: [],
-    highlightedSpans: [],
-    languageAnalysis: {
-      detectedLanguage: 'English',
-      sarcasmOrIrony: 'Not Detected',
-      sarcasmNote: null,
-      containsNegation: false,
-      containsDoubleNegative: false,
-      negationNote: null,
-      figurativeOrImplicitNote: null,
-      confidenceScore: null,
-      confidenceStatus: 'Confidence not calibrated (API LLM)',
-    },
-    insights: {
-      interpretation: 'Factual statement.',
-      positiveExpressions: [],
-      negativeExpressions: [],
-      ambiguityNote: null,
-    },
-  };
+  });
 
   historyDb.saveStatementAnalysis(testId, sample);
 
@@ -256,7 +565,7 @@ test('historyDb persists, queries, and deletes statement analyses cleanly', () =
   assert.equal(afterDelete, null);
 });
 
-test('three-layer navigation parser maps welcome, workspace, and all six module paths cleanly', () => {
+test('three-layer navigation parser maps welcome, workspace, and all 10 module paths cleanly', () => {
   assert.deepEqual(parseRouteFromLocation('/'), {
     layer: 'welcome',
     section: DashboardSection.Workbench,
@@ -270,6 +579,7 @@ test('three-layer navigation parser maps welcome, workspace, and all six module 
     section: DashboardSection.Workbench,
   });
 
+  assert.equal(Object.keys(MODULE_PATHS).length, 10);
   for (const [section, path] of Object.entries(MODULE_PATHS) as Array<[DashboardSection, string]>) {
     const parsed = parseRouteFromLocation(path);
     assert.deepEqual(parsed, { layer: 'module', section });
@@ -277,12 +587,21 @@ test('three-layer navigation parser maps welcome, workspace, and all six module 
     assert.deepEqual(parseRouteFromLocation(`${path}/`), { layer: 'module', section });
   }
 
+  assert.deepEqual(parseRouteFromLocation('/workspace/analytics-insights'), {
+    layer: 'module',
+    section: DashboardSection.TemporalIntelligence,
+  });
+  assert.deepEqual(parseRouteFromLocation('/workspace/evaluation-lab'), {
+    layer: 'module',
+    section: DashboardSection.Benchmarks,
+  });
+
   assert.equal(
-    getPathForRoute({ layer: 'welcome', section: DashboardSection.Analytics }),
+    getPathForRoute({ layer: 'welcome', section: DashboardSection.TemporalIntelligence }),
     '/'
   );
   assert.equal(
-    getPathForRoute({ layer: 'workspace', section: DashboardSection.Analytics }),
+    getPathForRoute({ layer: 'workspace', section: DashboardSection.TemporalIntelligence }),
     '/workspace'
   );
   assert.deepEqual(parseRouteFromLocation('/nonexistent/route'), {

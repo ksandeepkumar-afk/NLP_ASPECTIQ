@@ -4,6 +4,7 @@ import { ExplorerSpan, SpanHighlightCategory } from '../../types/absa';
 interface InteractiveWordExplorerProps {
   text: string;
   spans: ExplorerSpan[];
+  highlightedPhrase?: string | null;
 }
 
 const CATEGORY_STYLES: Record<
@@ -46,9 +47,25 @@ const CATEGORY_STYLES: Record<
       'bg-cyan-500/15 text-cyan-200 border-b-2 border-cyan-400 hover:bg-cyan-500/25',
     swatchClass: 'bg-cyan-400',
   },
+  intensifier: {
+    label: 'Intensifier',
+    buttonClass:
+      'bg-indigo-500/15 text-indigo-200 border-b-2 border-indigo-400 hover:bg-indigo-500/25',
+    swatchClass: 'bg-indigo-400',
+  },
+  contrast: {
+    label: 'Contrast Pivot',
+    buttonClass:
+      'bg-orange-500/15 text-orange-200 border-b-2 border-orange-400 hover:bg-orange-500/25',
+    swatchClass: 'bg-orange-400',
+  },
 };
 
-export function InteractiveWordExplorer({ text, spans }: InteractiveWordExplorerProps) {
+export function InteractiveWordExplorer({
+  text,
+  spans,
+  highlightedPhrase,
+}: InteractiveWordExplorerProps) {
   const validSpans = spans
     .filter((s) => s.endOffset > s.startOffset && s.startOffset >= 0 && s.endOffset <= text.length)
     .sort((a, b) => a.startOffset - b.startOffset);
@@ -57,7 +74,20 @@ export function InteractiveWordExplorer({ text, spans }: InteractiveWordExplorer
     validSpans[0]?.id ?? null
   );
 
-  const selectedSpan = validSpans.find((s) => s.id === selectedSpanId) ?? validSpans[0] ?? null;
+  const normalizedHighlight = highlightedPhrase?.trim().toLowerCase() || null;
+
+  const selectedSpan =
+    (normalizedHighlight
+      ? validSpans.find(
+          (s) =>
+            s.phrase.toLowerCase() === normalizedHighlight ||
+            normalizedHighlight.includes(s.phrase.toLowerCase()) ||
+            s.phrase.toLowerCase().includes(normalizedHighlight)
+        )
+      : null) ??
+    validSpans.find((s) => s.id === selectedSpanId) ??
+    validSpans[0] ??
+    null;
 
   const segments: Array<{ key: string; content: string; span?: ExplorerSpan }> = [];
   let cursor = 0;
@@ -87,7 +117,6 @@ export function InteractiveWordExplorer({ text, spans }: InteractiveWordExplorer
 
   return (
     <div className="space-y-4">
-      {/* Legend */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
         {(Object.keys(CATEGORY_STYLES) as SpanHighlightCategory[]).map((cat) => (
           <span key={cat} className="inline-flex items-center gap-1.5">
@@ -100,7 +129,6 @@ export function InteractiveWordExplorer({ text, spans }: InteractiveWordExplorer
         ))}
       </div>
 
-      {/* Interactive Sentence Display */}
       <div className="p-4 bg-[#131B2E] border border-slate-800 rounded-lg text-sm sm:text-base leading-loose text-slate-100">
         {validSpans.length === 0 ? (
           <span>{text}</span>
@@ -111,13 +139,19 @@ export function InteractiveWordExplorer({ text, spans }: InteractiveWordExplorer
             }
             const style = CATEGORY_STYLES[seg.span.category];
             const isSelected = selectedSpan?.id === seg.span.id;
+            const matchesAspectEvidence =
+              Boolean(normalizedHighlight) &&
+              (seg.span.phrase.toLowerCase().includes(normalizedHighlight!) ||
+                normalizedHighlight!.includes(seg.span.phrase.toLowerCase()));
             return (
               <button
                 key={seg.key}
                 type="button"
                 onClick={() => setSelectedSpanId(seg.span!.id)}
                 className={`${style.buttonClass} px-1 py-0.5 mx-0.5 rounded-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-                  isSelected ? 'ring-2 ring-slate-200 ring-offset-1 ring-offset-[#131B2E]' : ''
+                  isSelected || matchesAspectEvidence
+                    ? 'ring-2 ring-slate-200 ring-offset-1 ring-offset-[#131B2E]'
+                    : ''
                 }`}
               >
                 {seg.content}
@@ -127,7 +161,13 @@ export function InteractiveWordExplorer({ text, spans }: InteractiveWordExplorer
         )}
       </div>
 
-      {/* Selected Span Details */}
+      {highlightedPhrase && (
+        <p className="text-xs text-blue-300">
+          Highlighting supporting evidence for selected aspect:{' '}
+          <span className="font-mono text-slate-100">"{highlightedPhrase}"</span>
+        </p>
+      )}
+
       {selectedSpan ? (
         <div className="p-4 bg-[#11192D] border border-slate-800 rounded-lg grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
           <div className="md:col-span-4 space-y-1">

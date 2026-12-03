@@ -91,6 +91,9 @@ export function BatchIntelligenceView({
   const [timestampColumn, setTimestampColumn] = useState<string | null>(
     parsedDoc?.timestampColumn ?? null
   );
+  const [entityColumn, setEntityColumn] = useState<string | null>(
+    parsedDoc?.entityColumn ?? null
+  );
   const [excludeCsvDuplicates, setExcludeCsvDuplicates] = useState(true);
   const [isParsing, setIsParsing] = useState(false);
 
@@ -129,8 +132,14 @@ export function BatchIntelligenceView({
 
   const preview: CsvDatasetPreview | null = useMemo(() => {
     if (!parsedDoc) return null;
-    return buildCsvDatasetPreview(parsedDoc, selectedColumn, speakerColumn, timestampColumn);
-  }, [parsedDoc, selectedColumn, speakerColumn, timestampColumn]);
+    return buildCsvDatasetPreview(
+      parsedDoc,
+      selectedColumn,
+      speakerColumn,
+      timestampColumn,
+      entityColumn
+    );
+  }, [parsedDoc, selectedColumn, speakerColumn, timestampColumn, entityColumn]);
 
   const csvRowsReady = useMemo(() => {
     if (!preview) return [];
@@ -160,6 +169,7 @@ export function BatchIntelligenceView({
       setSelectedColumn(doc.selectedColumn);
       setSpeakerColumn(doc.speakerColumn);
       setTimestampColumn(doc.timestampColumn);
+      setEntityColumn(doc.entityColumn);
     } finally {
       setIsParsing(false);
       event.target.value = '';
@@ -396,7 +406,7 @@ export function BatchIntelligenceView({
 
             {preview && !preview.fatalError && (
               <div className="space-y-4 pt-2 border-t border-slate-800/80">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                   <label className="block space-y-1">
                     <span className="font-medium text-slate-300">
                       Input Text Column {preview.autoDetected ? '(Auto-detected)' : ''}
@@ -414,6 +424,28 @@ export function BatchIntelligenceView({
                       className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
                     >
                       <option value="">-- Select text column --</option>
+                      {preview.headers.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-slate-300">Entity / Product (Optional)</span>
+                    <select
+                      value={entityColumn ?? ''}
+                      onChange={(e) => {
+                        const next = e.target.value || null;
+                        setEntityColumn(next);
+                        if (parsedDoc) {
+                          setParsedDoc({ ...parsedDoc, entityColumn: next });
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-slate-100 bg-[#131B2E] border border-slate-700/80 rounded-lg"
+                    >
+                      <option value="">None</option>
                       {preview.headers.map((h) => (
                         <option key={h} value={h}>
                           {h}
@@ -983,8 +1015,14 @@ export function BatchIntelligenceView({
                     <tr key={stmt.statementId} className="hover:bg-[#11192D]">
                       <td className="py-3.5 px-6 font-mono text-slate-400 whitespace-nowrap align-top">
                         {stmt.statementId}
+                        {stmt.entity && (
+                          <span className="block text-blue-300 font-sans">{stmt.entity}</span>
+                        )}
                         {stmt.speaker && (
                           <span className="block text-slate-500 font-sans">{stmt.speaker}</span>
+                        )}
+                        {stmt.timestamp && (
+                          <span className="block text-slate-500 text-[11px]">{stmt.timestamp}</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 max-w-md align-top space-y-1">
@@ -993,8 +1031,16 @@ export function BatchIntelligenceView({
                         </p>
                         <p className="text-slate-400">{stmt.insights.interpretation}</p>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                      <td className="py-3.5 px-4 whitespace-nowrap align-top space-y-1">
                         <SentimentLabel polarity={stmt.overallSentiment} />
+                        {stmt.reliability && (
+                          <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                            {stmt.reliability.evidenceStrength} ·{' '}
+                            {stmt.reliability.modelConfidence !== null
+                              ? `${(stmt.reliability.modelConfidence * 100).toFixed(0)}% est.`
+                              : '--'}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 align-top space-y-0.5">
                         <p className="font-medium text-slate-200">{stmt.commentTypes.join(', ')}</p>

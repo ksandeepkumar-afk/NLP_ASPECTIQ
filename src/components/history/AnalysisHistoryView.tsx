@@ -4,10 +4,12 @@ import {
   Download,
   ExternalLink,
   Search,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import {
   deleteHistoryRecord,
+  deletePredictionFeedback,
   fetchHistory,
   fetchHistoryRecord,
   fetchPredictionFeedback,
@@ -28,12 +30,14 @@ import { SentimentLabel } from '../common/SentimentLabel';
 
 interface AnalysisHistoryViewProps {
   onReopenStatement: (stmt: StatementAnalysisOutput) => void;
+  onOpenExplainability: (stmt: StatementAnalysisOutput) => void;
   onReopenBatch: (batch: BatchAnalysisResult) => void;
   onReopenConversation: (conv: ConversationAnalysisResult) => void;
 }
 
 export function AnalysisHistoryView({
   onReopenStatement,
+  onOpenExplainability,
   onReopenBatch,
   onReopenConversation,
 }: AnalysisHistoryViewProps) {
@@ -80,6 +84,12 @@ export function AnalysisHistoryView({
     }
   };
 
+  const handleInspectExplainability = async (id: string) => {
+    const res = await fetchHistoryRecord(id);
+    if (!res || res.sourceType !== 'statement') return;
+    onOpenExplainability(res.payload as StatementAnalysisOutput);
+  };
+
   const handleExport = async (id: string) => {
     const res = await fetchHistoryRecord(id);
     if (!res) return;
@@ -96,6 +106,13 @@ export function AnalysisHistoryView({
     const ok = await deleteHistoryRecord(id);
     if (ok) {
       setRecords((prev) => prev.filter((r) => r.id !== id));
+    }
+  };
+
+  const handleDeleteFeedback = async (id: string) => {
+    const ok = await deletePredictionFeedback(id);
+    if (ok) {
+      setFeedbackRows((prev) => prev.filter((f) => f.id !== id));
     }
   };
 
@@ -211,16 +228,27 @@ export function AnalysisHistoryView({
                       {rec.status}
                     </td>
                     <td className="py-3.5 px-6 text-right whitespace-nowrap align-top">
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleReopen(rec.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-md"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-md whitespace-nowrap"
                           title="Reopen result"
                         >
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                           <span>Open</span>
                         </button>
+                        {rec.sourceType === 'statement' && (
+                          <button
+                            type="button"
+                            onClick={() => handleInspectExplainability(rec.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-violet-300 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 rounded-md whitespace-nowrap"
+                            title="Inspect in Explainability Explorer"
+                          >
+                            <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                            <span>Explain</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleExport(rec.id)}
@@ -249,15 +277,15 @@ export function AnalysisHistoryView({
         )}
       </section>
 
-      {/* Prediction Feedback Log */}
+      {/* Prediction Feedback & Structured Corrections Log */}
       <section className="bg-[#0D1322] border border-slate-800/90 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-800/80">
           <h3 className="font-display text-sm font-semibold text-white">
-            Dataset Review & Prediction Feedback Log ({feedbackRows.length})
+            Dataset Review & Structured Corrections Log ({feedbackRows.length})
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            User-flagged predictions retained for future dataset curation (not automatically
-            treated as verified training data).
+            Structured aspect/sentiment corrections feed local Evaluation Lab adaptive retraining
+            experiments (hosted Gemini API weights are never altered).
           </p>
         </div>
 
@@ -270,25 +298,62 @@ export function AnalysisHistoryView({
                 <tr className="bg-[#131B2E] border-b border-slate-800 text-slate-400 font-medium">
                   <th className="py-2.5 px-6">Feedback ID</th>
                   <th className="py-2.5 px-4">Statement</th>
-                  <th className="py-2.5 px-4">Predicted</th>
+                  <th className="py-2.5 px-4">Predicted → Corrected</th>
+                  <th className="py-2.5 px-4">Aspect / Issue</th>
                   <th className="py-2.5 px-4">Verdict</th>
-                  <th className="py-2.5 px-6">Reviewer Notes</th>
+                  <th className="py-2.5 px-6 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
                 {feedbackRows.map((fb) => (
                   <tr key={fb.id}>
-                    <td className="py-3 px-6 font-mono text-slate-400 whitespace-nowrap">
+                    <td className="py-3 px-6 font-mono text-slate-400 whitespace-nowrap align-top">
                       {fb.id}
-                    </td>
-                    <td className="py-3 px-4 text-slate-200 max-w-sm truncate">{fb.inputText}</td>
-                    <td className="py-3 px-4 text-slate-300">{fb.predictedSentiment}</td>
-                    <td className="py-3 px-4 whitespace-nowrap font-medium">
-                      <span className={fb.isCorrect ? 'text-emerald-400' : 'text-rose-400'}>
-                        {fb.isCorrect ? 'Accurate' : 'Flagged Incorrect'}
+                      <span className="block text-[11px] font-sans text-slate-500">
+                        {fb.feedbackType ?? 'accuracy_flag'}
                       </span>
                     </td>
-                    <td className="py-3 px-6 text-slate-400">{fb.notes ?? '--'}</td>
+                    <td className="py-3 px-4 text-slate-200 max-w-sm align-top">
+                      <p className="line-clamp-2">{fb.inputText}</p>
+                      {fb.notes && <p className="text-slate-400 mt-0.5">{fb.notes}</p>}
+                    </td>
+                    <td className="py-3 px-4 text-slate-300 whitespace-nowrap align-top">
+                      <span>{fb.predictedSentiment}</span>
+                      {fb.correctedSentiment && (
+                        <span className="text-blue-300"> → {fb.correctedSentiment}</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-slate-300 align-top">
+                      {fb.correctedAspect || fb.originalAspect ? (
+                        <span>
+                          {fb.originalAspect ?? '--'} →{' '}
+                          <span className="text-slate-100">{fb.correctedAspect ?? '--'}</span>
+                        </span>
+                      ) : (
+                        <span>{fb.reportedIssue ?? '--'}</span>
+                      )}
+                      {fb.extractionIncorrect && (
+                        <span className="block text-[11px] text-amber-300">
+                          Extraction flagged
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap font-medium align-top">
+                      <span className={fb.isCorrect ? 'text-emerald-400' : 'text-rose-400'}>
+                        {fb.isCorrect ? 'Accurate' : 'Correction Logged'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-6 text-right whitespace-nowrap align-top">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFeedback(fb.id)}
+                        className="p-1.5 text-rose-300 hover:text-rose-200 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-md"
+                        title="Delete feedback record"
+                        aria-label={`Delete feedback ${fb.id}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

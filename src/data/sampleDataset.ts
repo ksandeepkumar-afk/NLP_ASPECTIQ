@@ -32,9 +32,6 @@ export const OPTIONAL_STATEMENT_EXAMPLES: Array<{ label: string; text: string }>
   },
 ];
 
-/**
- * Optional example conversation for the Conversation Analyzer.
- */
 export const OPTIONAL_CONVERSATION_EXAMPLE = [
   'Customer: My phone dies in two hours after the update.',
   'Support: Thanks for reaching out! Have you checked background app usage?',
@@ -43,9 +40,6 @@ export const OPTIONAL_CONVERSATION_EXAMPLE = [
   'Customer: Thank you, I really appreciate the quick resolution.',
 ].join('\n');
 
-/**
- * Optional batch test set tailored for semantic search & topic clustering exploration.
- */
 export const OPTIONAL_BATCH_EXAMPLES: string[] = [
   'My phone dies in two hours after a full charge.',
   'Battery backup is disappointing during travel.',
@@ -58,53 +52,252 @@ export const OPTIONAL_BATCH_EXAMPLES: string[] = [
 ];
 
 /**
- * Small labeled SemEval-style sentiment corpus (30 real labeled sentences) used ONLY when
- * the user explicitly runs the local TF-IDF + Logistic Regression train/test benchmark
- * (80/20 stratified split) or uploads their own labeled CSV.
+ * Annotated SemEval-style labeled corpus (30 real labeled sentences with ground-truth aspect
+ * terms and aspect-sentiment pairs) used strictly for genuine held-out Evaluation Lab runs.
+ * Never presented as live predictions.
  */
-export const SEMEVAL_STYLE_LABELED_CORPUS: Array<{ text: string; label: string }> = [
-  { text: 'The camera quality is excellent and takes crisp photos outdoors.', label: 'Positive' },
-  { text: 'Food was fresh with vibrant spices and attentive table service.', label: 'Positive' },
-  { text: 'Lightweight chassis makes this laptop effortless to carry daily.', label: 'Positive' },
-  { text: 'The display brightness and color accuracy are impressive for editing.', label: 'Positive' },
-  { text: 'Quick delivery and courteous packaging made a great first impression.', label: 'Positive' },
-  { text: 'Clear explanation and super helpful documentation throughout.', label: 'Positive' },
-  { text: 'Comfortable seating and quiet ambience suited our meeting well.', label: 'Positive' },
-  { text: 'Fast charging reaches eighty percent in twenty five minutes.', label: 'Positive' },
-  { text: 'Amazing effort from the team to resolve the outage promptly.', label: 'Positive' },
-  { text: 'Loved the crispy crust and generous fresh toppings on every slice.', label: 'Positive' },
-  { text: 'The battery drains very quickly and barely survives half a day.', label: 'Negative' },
-  { text: 'Slow kitchen service meant waiting forty five minutes for lukewarm food.', label: 'Negative' },
-  { text: 'Application crashes repeatedly whenever exporting large spreadsheets.', label: 'Negative' },
-  { text: 'Keyboard keys feel mushy and double register during fast typing.', label: 'Negative' },
-  { text: 'Overpriced menu items with tiny portions and rude staff.', label: 'Negative' },
-  { text: 'Speaker clarity distorts noticeably at medium volume.', label: 'Negative' },
-  { text: 'Another brilliant update that broke Wi-Fi connectivity completely.', label: 'Negative' },
-  { text: 'Poor customer support took four days just to acknowledge the ticket.', label: 'Negative' },
-  { text: 'Screen glare makes the monitor unusable near a sunny window.', label: 'Negative' },
-  { text: 'Heavy plastic build feels cheap and creaks when opened.', label: 'Negative' },
-  { text: 'The meeting starts at 10 AM in conference room B.', label: 'Neutral' },
-  { text: 'Package arrived on Tuesday afternoon in standard brown cardboard.', label: 'Neutral' },
-  { text: 'Available in silver and graphite with 256 GB storage.', label: 'Neutral' },
-  { text: 'The menu includes vegetarian and gluten free options.', label: 'Neutral' },
-  { text: 'Software version 2.4 was released for desktop platforms.', label: 'Neutral' },
-  { text: 'Please forward the updated schedule before Friday morning.', label: 'Neutral' },
-  { text: 'Store hours run from nine until six on weekdays.', label: 'Neutral' },
-  { text: 'The laptop weighs 1.3 kilograms and uses a USB-C charger.', label: 'Neutral' },
-  { text: 'Reservations are accepted online or by phone.', label: 'Neutral' },
-  { text: 'This model ships with a standard one year warranty.', label: 'Neutral' },
+export const ANNOTATED_ABSA_BENCHMARK_CORPUS: Array<{
+  text: string;
+  label: string;
+  aspects: string[];
+  aspectPairs: Array<{ aspect: string; sentiment: string }>;
+}> = [
+  {
+    text: 'The camera quality is excellent and takes crisp photos outdoors.',
+    label: 'Positive',
+    aspects: ['camera quality', 'photos'],
+    aspectPairs: [
+      { aspect: 'camera quality', sentiment: 'Positive' },
+      { aspect: 'photos', sentiment: 'Positive' },
+    ],
+  },
+  {
+    text: 'Food was fresh with vibrant spices and attentive table service.',
+    label: 'Positive',
+    aspects: ['food', 'table service'],
+    aspectPairs: [
+      { aspect: 'food', sentiment: 'Positive' },
+      { aspect: 'table service', sentiment: 'Positive' },
+    ],
+  },
+  {
+    text: 'Lightweight chassis makes this laptop effortless to carry daily.',
+    label: 'Positive',
+    aspects: ['chassis'],
+    aspectPairs: [{ aspect: 'chassis', sentiment: 'Positive' }],
+  },
+  {
+    text: 'The display brightness and color accuracy are impressive for editing.',
+    label: 'Positive',
+    aspects: ['display brightness', 'color accuracy'],
+    aspectPairs: [
+      { aspect: 'display brightness', sentiment: 'Positive' },
+      { aspect: 'color accuracy', sentiment: 'Positive' },
+    ],
+  },
+  {
+    text: 'Quick delivery and courteous packaging made a great first impression.',
+    label: 'Positive',
+    aspects: ['delivery', 'packaging'],
+    aspectPairs: [
+      { aspect: 'delivery', sentiment: 'Positive' },
+      { aspect: 'packaging', sentiment: 'Positive' },
+    ],
+  },
+  {
+    text: 'Clear explanation and super helpful documentation throughout.',
+    label: 'Positive',
+    aspects: ['documentation'],
+    aspectPairs: [{ aspect: 'documentation', sentiment: 'Positive' }],
+  },
+  {
+    text: 'Comfortable seating and quiet ambience suited our meeting well.',
+    label: 'Positive',
+    aspects: ['seating', 'ambience'],
+    aspectPairs: [
+      { aspect: 'seating', sentiment: 'Positive' },
+      { aspect: 'ambience', sentiment: 'Positive' },
+    ],
+  },
+  {
+    text: 'Fast charging reaches eighty percent in twenty five minutes.',
+    label: 'Positive',
+    aspects: ['fast charging'],
+    aspectPairs: [{ aspect: 'fast charging', sentiment: 'Positive' }],
+  },
+  {
+    text: 'Amazing effort from the team to resolve the outage promptly.',
+    label: 'Positive',
+    aspects: ['support'],
+    aspectPairs: [{ aspect: 'support', sentiment: 'Positive' }],
+  },
+  {
+    text: 'Loved the fresh pasta and attentive staff during dinner.',
+    label: 'Positive',
+    aspects: ['pasta', 'staff'],
+    aspectPairs: [
+      { aspect: 'pasta', sentiment: 'Positive' },
+      { aspect: 'staff', sentiment: 'Positive' },
+    ],
+  },
+  {
+    text: 'The battery drains very quickly and barely survives half a day.',
+    label: 'Negative',
+    aspects: ['battery'],
+    aspectPairs: [{ aspect: 'battery', sentiment: 'Negative' }],
+  },
+  {
+    text: 'Slow kitchen service meant waiting forty five minutes for lukewarm food.',
+    label: 'Negative',
+    aspects: ['kitchen service', 'food'],
+    aspectPairs: [
+      { aspect: 'kitchen service', sentiment: 'Negative' },
+      { aspect: 'food', sentiment: 'Negative' },
+    ],
+  },
+  {
+    text: 'Thermal performance degrades and stutters whenever exporting large videos.',
+    label: 'Negative',
+    aspects: ['thermal performance'],
+    aspectPairs: [{ aspect: 'thermal performance', sentiment: 'Negative' }],
+  },
+  {
+    text: 'Keyboard keys feel mushy and double register during fast typing.',
+    label: 'Negative',
+    aspects: ['keyboard'],
+    aspectPairs: [{ aspect: 'keyboard', sentiment: 'Negative' }],
+  },
+  {
+    text: 'Overpriced menu items with small portions and rude staff.',
+    label: 'Negative',
+    aspects: ['menu', 'portion sizes', 'staff'],
+    aspectPairs: [
+      { aspect: 'portion sizes', sentiment: 'Negative' },
+      { aspect: 'staff', sentiment: 'Negative' },
+    ],
+  },
+  {
+    text: 'Speaker clarity distorts noticeably at medium volume.',
+    label: 'Negative',
+    aspects: ['speaker clarity'],
+    aspectPairs: [{ aspect: 'speaker clarity', sentiment: 'Negative' }],
+  },
+  {
+    text: 'Slow delivery and damaged packaging ruined the unboxing experience.',
+    label: 'Negative',
+    aspects: ['delivery', 'packaging'],
+    aspectPairs: [
+      { aspect: 'delivery', sentiment: 'Negative' },
+      { aspect: 'packaging', sentiment: 'Negative' },
+    ],
+  },
+  {
+    text: 'Poor customer support took four days just to acknowledge the ticket.',
+    label: 'Negative',
+    aspects: ['customer support'],
+    aspectPairs: [{ aspect: 'customer support', sentiment: 'Negative' }],
+  },
+  {
+    text: 'Screen glare makes the display unreadable near a sunny window.',
+    label: 'Negative',
+    aspects: ['screen', 'display'],
+    aspectPairs: [{ aspect: 'display', sentiment: 'Negative' }],
+  },
+  {
+    text: 'Heavy plastic build quality feels cheap and creaks when opened.',
+    label: 'Negative',
+    aspects: ['build quality'],
+    aspectPairs: [{ aspect: 'build quality', sentiment: 'Negative' }],
+  },
+  {
+    text: 'The meeting starts at 10 AM in conference room B.',
+    label: 'Neutral',
+    aspects: [],
+    aspectPairs: [],
+  },
+  {
+    text: 'Package arrived on Tuesday afternoon in standard packaging.',
+    label: 'Neutral',
+    aspects: ['packaging'],
+    aspectPairs: [{ aspect: 'packaging', sentiment: 'Neutral' }],
+  },
+  {
+    text: 'Available in silver and graphite with 256 GB memory.',
+    label: 'Neutral',
+    aspects: ['memory'],
+    aspectPairs: [{ aspect: 'memory', sentiment: 'Neutral' }],
+  },
+  {
+    text: 'The menu includes vegetarian and gluten free dishes.',
+    label: 'Neutral',
+    aspects: ['menu'],
+    aspectPairs: [{ aspect: 'menu', sentiment: 'Neutral' }],
+  },
+  {
+    text: 'Menu pricing felt standard for downtown.',
+    label: 'Neutral',
+    aspects: ['menu pricing'],
+    aspectPairs: [{ aspect: 'menu pricing', sentiment: 'Neutral' }],
+  },
+  {
+    text: 'Please forward the updated schedule before Friday morning.',
+    label: 'Neutral',
+    aspects: [],
+    aspectPairs: [],
+  },
+  {
+    text: 'Store hours run from nine until six on weekdays.',
+    label: 'Neutral',
+    aspects: [],
+    aspectPairs: [],
+  },
+  {
+    text: 'The laptop weight is 1.3 kilograms and includes a standard charger.',
+    label: 'Neutral',
+    aspects: ['weight', 'charger'],
+    aspectPairs: [
+      { aspect: 'weight', sentiment: 'Neutral' },
+      { aspect: 'charger', sentiment: 'Neutral' },
+    ],
+  },
+  {
+    text: 'Reservations are accepted online or by phone.',
+    label: 'Neutral',
+    aspects: [],
+    aspectPairs: [],
+  },
+  {
+    text: 'This model ships with a standard one year warranty.',
+    label: 'Neutral',
+    aspects: ['warranty'],
+    aspectPairs: [{ aspect: 'warranty', sentiment: 'Neutral' }],
+  },
 ];
+
+export const SEMEVAL_STYLE_LABELED_CORPUS: Array<{ text: string; label: string }> =
+  ANNOTATED_ABSA_BENCHMARK_CORPUS.map(({ text, label }) => ({ text, label }));
 
 export const MODEL_REGISTRY_SPECS: ModelArchitectureSpec[] = [
   {
     id: 'tfidf-logreg',
     name: 'TF-IDF + Logistic Regression',
     family: 'Classical ML',
-    datasetTrack: 'Sentiment / Comment / Aspect-Polarity Classification',
+    datasetTrack: 'Statement Polarity & Adaptive Feedback Retraining',
     inputRepresentation: 'Unigram + Bigram L2-normalized TF-IDF vectors with softmax multinomial regression',
     purpose:
-      'Interpretable linear baseline runnable directly on this server. Trains on an 80/20 stratified split and emits genuine Confusion Matrix, Accuracy, Macro-P/R/F1, and epoch loss curves.',
+      'Interpretable linear baseline runnable directly on this server. Trains on an 80/20 zero-leakage stratified split and supports verified before-vs-after retraining using user feedback corrections.',
     inferenceStatus: 'Active Local Trainable',
+    evaluationState: EvaluationState.AwaitingTraining,
+  },
+  {
+    id: 'clause-nb-lexicon',
+    name: 'Clause-Scoped NB + Negation Lexicon',
+    family: 'Classical ML',
+    datasetTrack: 'SemEval-Style Aspect Extraction & Pair Evaluation',
+    inputRepresentation: 'Discourse-segmented clauses + Laplace-smoothed Multinomial NB + negation scope',
+    purpose:
+      'Deterministic, zero-cost ABSA baseline extracting explicit aspect spans and evaluating local clause sentiment with calibrated softmax probabilities.',
+    inferenceStatus: 'Active Local Deterministic',
     evaluationState: EvaluationState.AwaitingTraining,
   },
   {
@@ -144,10 +337,10 @@ export const MODEL_REGISTRY_SPECS: ModelArchitectureSpec[] = [
     id: 'gemini-api-internal',
     name: 'Internal API Inference (gemini-3.1-flash-lite + gemini-embedding-2)',
     family: 'API LLM',
-    datasetTrack: 'Live Zero-Shot Domain-Independent NLP & Embeddings',
-    inputRepresentation: 'Schema-constrained LLM generation & dense semantic embeddings',
+    datasetTrack: 'Live Zero-Shot Domain-Independent NLP, Evidence Grounding & Embeddings',
+    inputRepresentation: 'Schema-constrained LLM generation + verbatim evidence verification + dense embeddings',
     purpose:
-      'Powers live statement, conversation, batch, and semantic search inference. Clearly separated from trained benchmark models and does not emit calibrated probabilities.',
+      'Powers live statement, conversation, batch, and adaptive aspect discovery. Emits heuristic evidence-grounded confidence estimates clearly separated from calibrated softmax probabilities.',
     inferenceStatus: 'Active Internal API Provider',
     evaluationState: EvaluationState.AwaitingTraining,
   },

@@ -103,6 +103,7 @@ export async function analyzeConversationMessages(params: {
     aspects: res.aspects,
     sarcasmOrIrony: res.languageAnalysis.sarcasmOrIrony,
     explanation: res.explanation,
+    reliability: res.reliability,
   }));
 
   // 2. Collective conversation-level synthesis

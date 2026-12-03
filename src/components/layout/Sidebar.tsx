@@ -1,12 +1,16 @@
 import {
+  Activity,
   ArrowLeft,
-  BarChart3,
+  Clock,
   Cpu,
   FileSpreadsheet,
+  GitCompare,
   History,
+  Layers,
   LayoutGrid,
   MessageSquareText,
   MessagesSquare,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { DashboardSection } from '../../types/absa';
@@ -23,16 +27,20 @@ interface SidebarProps {
 interface NavItem {
   id: DashboardSection;
   label: string;
-  icon: typeof BarChart3;
+  icon: typeof MessageSquareText;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: DashboardSection.Workbench, label: 'Statement Analyzer', icon: MessageSquareText },
+  { id: DashboardSection.Workbench, label: 'Statement Intelligence', icon: MessageSquareText },
   { id: DashboardSection.BatchIngestion, label: 'Batch Intelligence', icon: FileSpreadsheet },
-  { id: DashboardSection.Conversation, label: 'Conversation Analyzer', icon: MessagesSquare },
-  { id: DashboardSection.Benchmarks, label: 'Model Comparison', icon: Cpu },
-  { id: DashboardSection.Analytics, label: 'Analytics & Insights', icon: BarChart3 },
+  { id: DashboardSection.Conversation, label: 'Conversation Intelligence', icon: MessagesSquare },
+  { id: DashboardSection.AspectDiscovery, label: 'Aspect Discovery', icon: Layers },
+  { id: DashboardSection.TemporalIntelligence, label: 'Temporal Intelligence', icon: Clock },
+  { id: DashboardSection.ComparativeIntelligence, label: 'Comparative Intelligence', icon: GitCompare },
+  { id: DashboardSection.ExplainabilityExplorer, label: 'Explainability Explorer', icon: ShieldCheck },
+  { id: DashboardSection.Benchmarks, label: 'Evaluation Lab', icon: Cpu },
   { id: DashboardSection.History, label: 'Analysis History', icon: History },
+  { id: DashboardSection.Diagnostics, label: 'System Diagnostics', icon: Activity },
 ];
 
 export function Sidebar({
@@ -76,7 +84,7 @@ export function Sidebar({
             className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
           >
             <span className="font-display text-base font-bold tracking-wider text-white whitespace-nowrap">
-              ASPECTIQ
+              ASPECTIQ <span className="text-blue-400 font-mono text-xs">3.0</span>
             </span>
           </button>
 
@@ -104,7 +112,7 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
@@ -114,7 +122,7 @@ export function Sidebar({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   isActive
                     ? 'bg-gradient-to-r from-blue-600/20 to-violet-600/15 text-blue-200 border border-blue-500/30'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-[#11192D] border border-transparent'
@@ -132,11 +140,11 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className="p-5 border-t border-slate-800/80 text-xs text-slate-400 space-y-1.5">
-          <p className="font-medium text-slate-200">Domain-Independent NLP</p>
+        <div className="p-4 border-t border-slate-800/80 text-xs text-slate-400 space-y-1">
+          <p className="font-medium text-slate-200">Context-Aware ABSA 3.0</p>
           <p className="leading-relaxed">
-            Multi-dimensional sentiment, tone, emotion, intent, sarcasm, negation, and
-            dynamic aspect intelligence across arbitrary text.
+            Evidence-grounded aspect extraction, uncertainty abstention, adaptive clustering, and
+            temporal diagnostics.
           </p>
         </div>
       </aside>
