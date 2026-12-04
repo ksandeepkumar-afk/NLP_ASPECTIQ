@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { runTemporalAnalysis, type TemporalGranularity } from '../nlp/temporalEngine.ts';
+import { inspectTimestampValue } from '../../src/utils/timestamp.ts';
+import {
+  runTemporalAnalysis,
+  type TemporalBatchContext,
+  type TemporalGranularity,
+} from '../nlp/temporalEngine.ts';
 import { analyzeConversationMessages } from '../services/conversationService.ts';
 import { classifyGeminiError, defaultStatementProvider } from '../services/geminiNlpProvider.ts';
 import type {
@@ -121,6 +126,53 @@ export function computeBatchAggregations(results: StatementAnalysisOutput[]) {
     aspectSummary,
     mostPositiveAspects,
     mostNegativeAspects,
+  };
+}
+
+export function normalizeIncomingTimestamp(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const inspected = inspectTimestampValue(trimmed);
+  if (inspected.ok) return inspected.isoTimestamp;
+  // Preserve trimmed invalid string so batch timestampAudit and Temporal Intelligence report it
+  return trimmed;
+}
+
+export function computeTimestampAudit(results: StatementAnalysisOutput[]) {
+  let validTimestampCount = 0;
+  let missingTimestampCount = 0;
+  let invalidTimestampCount = 0;
+  const invalidTimestampSamples: Array<{
+    statementId: string;
+    rawTimestamp: string;
+    reason: string;
+  }> = [];
+
+  for (const stmt of results) {
+    const inspected = inspectTimestampValue(stmt.timestamp);
+    if (inspected.ok) {
+      validTimestampCount += 1;
+    } else if (inspected.status === 'missing') {
+      missingTimestampCount += 1;
+    } else {
+      invalidTimestampCount += 1;
+      if (invalidTimestampSamples.length < 15) {
+        invalidTimestampSamples.push({
+          statementId: stmt.statementId,
+          rawTimestamp: typeof stmt.timestamp === 'string' ? stmt.timestamp.trim() : '',
+          reason: inspected.reason,
+        });
+      }
+    }
+  }
+
+  return {
+    hasIndividualTimestamps: validTimestampCount > 0,
+    validTimestampCount,
+    missingTimestampCount,
+    invalidTimestampCount,
+    invalidTimestampSamples,
   };
 }
 
@@ -271,10 +323,7 @@ export function createAbsaRouter(): Router {
           statementId,
           text,
           speaker: typeof raw.speaker === 'string' && raw.speaker.trim() ? raw.speaker.trim() : null,
-          timestamp:
-            typeof raw.timestamp === 'string' && raw.timestamp.trim()
-              ? raw.timestamp.trim()
-              : null,
+          timestamp: normalizeIncomingTimestamp(raw.timestamp),
           entity: typeof raw.entity === 'string' && raw.entity.trim() ? raw.entity.trim() : null,
         });
       }
@@ -338,6 +387,7 @@ export function createAbsaRouter(): Router {
         ? body.inputMethod
         : 'manual_batch';
 
+    const timestampAudit = computeTimestampAudit(results);
     const batchRecord = {
       ok: true,
       datasetId: `BATCH-${Date.now()}`,
@@ -355,6 +405,7 @@ export function createAbsaRouter(): Router {
       skippedCount: failedRows.length,
       processingTimeMs: typeof body.processingTimeMs === 'number' ? body.processingTimeMs : 0,
       ...aggregations,
+      timestampAudit,
       results,
     };
 
@@ -430,10 +481,7 @@ export function createAbsaRouter(): Router {
           statementId,
           text,
           speaker: typeof raw.speaker === 'string' && raw.speaker.trim() ? raw.speaker.trim() : null,
-          timestamp:
-            typeof raw.timestamp === 'string' && raw.timestamp.trim()
-              ? raw.timestamp.trim()
-              : null,
+          timestamp: normalizeIncomingTimestamp(raw.timestamp),
           entity: typeof raw.entity === 'string' && raw.entity.trim() ? raw.entity.trim() : null,
         });
       }
@@ -462,6 +510,7 @@ export function createAbsaRouter(): Router {
       const analyzedResults = await defaultStatementProvider.analyzeBatch(validInputs);
       const processingTimeMs = Number((performance.now() - startedAt).toFixed(2));
       const aggregations = computeBatchAggregations(analyzedResults);
+      const timestampAudit = computeTimestampAudit(analyzedResults);
 
       const batchRecord = {
         ok: true,
@@ -477,6 +526,7 @@ export function createAbsaRouter(): Router {
         skippedCount: failedRows.length,
         processingTimeMs,
         ...aggregations,
+        timestampAudit,
         results: analyzedResults,
       };
 
@@ -961,6 +1011,7 @@ export function createAbsaRouter(): Router {
     };
 
     let statements: StatementAnalysisOutput[] = [];
+    const batchContext: TemporalBatchContext[] = [];
     if (typeof body.batchId === 'string' && body.batchId !== 'ALL') {
       const found = historyDb.getBatchRun(body.batchId);
       if (!found) {
@@ -972,11 +1023,23 @@ export function createAbsaRouter(): Router {
         return;
       }
       statements = (found.payload.results ?? []) as StatementAnalysisOutput[];
+      batchContext.push({
+        batchId: found.batchId,
+        datasetName: found.datasetName,
+        analyzedAt: String(found.payload.analyzedAt ?? found.createdAt),
+        statements,
+      });
     } else {
       const batches = historyDb.listBatchRuns();
       for (const b of batches) {
         const rows = (b.payload.results ?? []) as StatementAnalysisOutput[];
         statements.push(...rows);
+        batchContext.push({
+          batchId: b.batchId,
+          datasetName: b.datasetName,
+          analyzedAt: String(b.payload.analyzedAt ?? b.createdAt),
+          statements: rows,
+        });
       }
     }
 
@@ -985,6 +1048,7 @@ export function createAbsaRouter(): Router {
 
     const report = runTemporalAnalysis({
       statements,
+      batchContext,
       granularity,
       startDate: typeof body.startDate === 'string' ? body.startDate : undefined,
       endDate: typeof body.endDate === 'string' ? body.endDate : undefined,

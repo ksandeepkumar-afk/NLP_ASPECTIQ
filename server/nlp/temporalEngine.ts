@@ -2,14 +2,21 @@
  * AspectIQ 3.0 — Temporal Aspect Intelligence Engine
  * Computes genuine time-bucketed sentiment trends, aspect frequency evolution,
  * improving/deteriorating/emerging negative aspects, complaint spikes (z-score),
- * and two-period comparisons strictly from actual review timestamps.
+ * and two-period comparisons strictly from actual individual statement timestamps.
+ * Never fabricates timestamps or substitutes batch ingestion time as statement date.
  */
 
+import {
+  inspectTimestampValue,
+  parseStrictTimestamp,
+} from '../../src/utils/timestamp.ts';
 import type {
   AspectSentiment,
   OverallSentiment,
   StatementAnalysisOutput,
 } from '../services/inferenceProvider.ts';
+
+export { parseStrictTimestamp };
 
 export type TemporalGranularity = 'day' | 'week' | 'month';
 
@@ -20,6 +27,8 @@ export interface TemporalBucketPoint {
   sentimentCounts: Record<OverallSentiment, number>;
   negativeRatePct: number;
   positiveRatePct: number;
+  neutralRatePct: number;
+  mixedRatePct: number;
   aspectBreakdown: Array<{
     aspectCategory: string;
     mentions: number;
@@ -37,6 +46,9 @@ export interface TemporalAspectShift {
   latePeriodLabel: string;
   earlyMentions: number;
   lateMentions: number;
+  earlyPositivePct: number;
+  latePositivePct: number;
+  positiveRateDeltaPct: number;
   earlyNegativePct: number;
   lateNegativePct: number;
   negativeRateDeltaPct: number;
@@ -52,17 +64,79 @@ export interface TemporalAspectShift {
   }>;
 }
 
+export interface TemporalPeriodComparisonSummary {
+  periodALabel: string;
+  periodBLabel: string;
+  periodACount: number;
+  periodBCount: number;
+  periodASentimentCounts: Record<OverallSentiment, number>;
+  periodBSentimentCounts: Record<OverallSentiment, number>;
+  periodAPositivePct: number;
+  periodANegativePct: number;
+  periodANeutralPct: number;
+  periodAMixedPct: number;
+  periodBPositivePct: number;
+  periodBNegativePct: number;
+  periodBNeutralPct: number;
+  periodBMixedPct: number;
+  positiveDeltaPct: number;
+  negativeDeltaPct: number;
+}
+
+export interface TemporalAspectSeriesItem {
+  aspectCategory: string;
+  totalMentions: number;
+  positiveCount: number;
+  negativeCount: number;
+  neutralCount: number;
+  points: Array<{
+    periodKey: string;
+    periodLabel: string;
+    mentions: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+  }>;
+}
+
+export interface BatchLevelTimestampInfo {
+  batchId: string;
+  datasetName: string;
+  analyzedAt: string;
+  totalStatements: number;
+  validIndividualCount: number;
+  missingIndividualCount: number;
+  invalidIndividualCount: number;
+}
+
+export interface TemporalBatchContext {
+  batchId: string;
+  datasetName: string;
+  analyzedAt: string;
+  statements: StatementAnalysisOutput[];
+}
+
 export interface TemporalAnalysisReport {
   granularity: TemporalGranularity;
   totalRecordsInspected: number;
+  validTimestampCount: number;
   parsedTimestampCount: number;
+  filteredOutByCriteriaCount: number;
   missingTimestampCount: number;
+  invalidTimestampCount: number;
   invalidTimestampExamples: string[];
+  invalidTimestampDetails: Array<{
+    statementId: string;
+    rawTimestamp: string;
+    reason: string;
+  }>;
   earliestDate: string | null;
   latestDate: string | null;
   periodALabel: string | null;
   periodBLabel: string | null;
+  periodSummary: TemporalPeriodComparisonSummary | null;
   buckets: TemporalBucketPoint[];
+  topAspectsSeries: TemporalAspectSeriesItem[];
   aspectShifts: TemporalAspectShift[];
   emergingNegativeAspects: TemporalAspectShift[];
   improvingAspects: TemporalAspectShift[];
@@ -73,35 +147,12 @@ export interface TemporalAnalysisReport {
     topExpressions: string[];
     sampleQuotes: string[];
   }>;
+  batchLevelFallback: {
+    batchesWithoutIndividualTimestamps: BatchLevelTimestampInfo[];
+    limitationNote: string | null;
+  };
   methodologyNote: string;
   causationCaveat: string;
-}
-
-export function parseStrictTimestamp(raw: string | null | undefined): Date | null {
-  if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  // Reject pure numeric strings that aren't plausible unix ms or YYYYMMDD
-  if (/^\d+$/.test(trimmed) && trimmed.length !== 8) {
-    return null;
-  }
-
-  // Handle YYYY-MM-DD safely in UTC to avoid timezone off-by-one day shifts
-  const isoDateOnly = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (isoDateOnly) {
-    const y = Number(isoDateOnly[1]);
-    const m = Number(isoDateOnly[2]) - 1;
-    const d = Number(isoDateOnly[3]);
-    const dt = new Date(Date.UTC(y, m, d));
-    return Number.isNaN(dt.getTime()) ? null : dt;
-  }
-
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) return null;
-  const year = parsed.getUTCFullYear();
-  if (year < 1990 || year > 2100) return null;
-  return parsed;
 }
 
 function formatBucketKey(date: Date, granularity: TemporalGranularity): { key: string; label: string } {
@@ -129,8 +180,29 @@ function formatBucketKey(date: Date, granularity: TemporalGranularity): { key: s
   return { key, label: `Week of ${key}` };
 }
 
+function summarizeSentimentRates(items: Array<{ stmt: StatementAnalysisOutput }>) {
+  const counts: Record<OverallSentiment, number> = {
+    Positive: 0,
+    Negative: 0,
+    Neutral: 0,
+    Mixed: 0,
+  };
+  for (const item of items) {
+    counts[item.stmt.overallSentiment] += 1;
+  }
+  const total = Math.max(1, items.length);
+  return {
+    counts,
+    positivePct: Number(((counts.Positive / total) * 100).toFixed(1)),
+    negativePct: Number(((counts.Negative / total) * 100).toFixed(1)),
+    neutralPct: Number(((counts.Neutral / total) * 100).toFixed(1)),
+    mixedPct: Number(((counts.Mixed / total) * 100).toFixed(1)),
+  };
+}
+
 export function runTemporalAnalysis(params: {
   statements: StatementAnalysisOutput[];
+  batchContext?: TemporalBatchContext[];
   granularity?: TemporalGranularity;
   startDate?: string;
   endDate?: string;
@@ -148,8 +220,20 @@ export function runTemporalAnalysis(params: {
     endBound.setUTCHours(23, 59, 59, 999);
   }
 
+  const normalizedAspectFilter =
+    params.aspectFilter && params.aspectFilter !== 'All'
+      ? params.aspectFilter.trim().toLowerCase()
+      : null;
+
   const invalidTimestampExamples: string[] = [];
+  const invalidTimestampDetails: Array<{
+    statementId: string;
+    rawTimestamp: string;
+    reason: string;
+  }> = [];
+  let validTimestampCount = 0;
   let missingTimestampCount = 0;
+  let invalidTimestampCount = 0;
 
   interface DatedStatement {
     stmt: StatementAnalysisOutput;
@@ -160,18 +244,29 @@ export function runTemporalAnalysis(params: {
   const dated: DatedStatement[] = [];
 
   for (const stmt of params.statements) {
-    if (!stmt.timestamp || !stmt.timestamp.trim()) {
-      missingTimestampCount += 1;
-      continue;
-    }
-    const parsed = parseStrictTimestamp(stmt.timestamp);
-    if (!parsed) {
-      missingTimestampCount += 1;
-      if (invalidTimestampExamples.length < 5) {
-        invalidTimestampExamples.push(stmt.timestamp);
+    const inspected = inspectTimestampValue(stmt.timestamp);
+    if (!inspected.ok) {
+      if (inspected.status === 'missing') {
+        missingTimestampCount += 1;
+      } else {
+        invalidTimestampCount += 1;
+        const rawStr = typeof stmt.timestamp === 'string' ? stmt.timestamp.trim() : '';
+        if (invalidTimestampExamples.length < 8 && rawStr) {
+          invalidTimestampExamples.push(rawStr);
+        }
+        if (invalidTimestampDetails.length < 20) {
+          invalidTimestampDetails.push({
+            statementId: stmt.statementId,
+            rawTimestamp: rawStr,
+            reason: inspected.reason,
+          });
+        }
       }
       continue;
     }
+
+    validTimestampCount += 1;
+    const parsed = inspected.date;
 
     if (startBound && parsed < startBound) continue;
     if (endBound && parsed > endBound) continue;
@@ -184,12 +279,11 @@ export function runTemporalAnalysis(params: {
       continue;
     }
 
-    if (params.aspectFilter && params.aspectFilter !== 'All') {
-      const target = params.aspectFilter.toLowerCase();
+    if (normalizedAspectFilter) {
       const hasAspect = stmt.aspects.some(
         (a) =>
-          a.aspectCategory.toLowerCase() === target ||
-          (a.aspectTerm && a.aspectTerm.toLowerCase() === target)
+          a.aspectCategory.toLowerCase() === normalizedAspectFilter ||
+          (a.aspectTerm && a.aspectTerm.toLowerCase() === normalizedAspectFilter)
       );
       if (!hasAspect) continue;
     }
@@ -197,14 +291,57 @@ export function runTemporalAnalysis(params: {
     dated.push({
       stmt,
       date: parsed,
-      isoDay: parsed.toISOString().slice(0, 10),
+      isoDay: inspected.isoDate,
     });
   }
+
+  // Inspect batch-level metadata without ever substituting analyzedAt for statement timestamps
+  const batchesWithoutIndividualTimestamps: BatchLevelTimestampInfo[] = [];
+  if (Array.isArray(params.batchContext)) {
+    for (const batch of params.batchContext) {
+      let validInBatch = 0;
+      let missingInBatch = 0;
+      let invalidInBatch = 0;
+      for (const s of batch.statements) {
+        const res = inspectTimestampValue(s.timestamp);
+        if (res.ok) validInBatch += 1;
+        else if (res.status === 'missing') missingInBatch += 1;
+        else invalidInBatch += 1;
+      }
+      if (batch.statements.length > 0 && validInBatch < batch.statements.length) {
+        batchesWithoutIndividualTimestamps.push({
+          batchId: batch.batchId,
+          datasetName: batch.datasetName,
+          analyzedAt: batch.analyzedAt,
+          totalStatements: batch.statements.length,
+          validIndividualCount: validInBatch,
+          missingIndividualCount: missingInBatch,
+          invalidIndividualCount: invalidInBatch,
+        });
+      }
+    }
+  }
+
+  const batchLimitationNote =
+    batchesWithoutIndividualTimestamps.length > 0
+      ? 'Batch-level ingestion timestamps (analyzedAt) only reflect when the dataset was processed in AspectIQ, not when individual statements were authored. Untimestamped records are kept out of chronological trends to avoid fabricating artificial spikes.'
+      : null;
 
   dated.sort((a, b) => a.date.getTime() - b.date.getTime());
 
   const earliestDate = dated[0]?.isoDay ?? null;
   const latestDate = dated[dated.length - 1]?.isoDay ?? null;
+  const filteredOutByCriteriaCount = Math.max(0, validTimestampCount - dated.length);
+
+  // Helper to select aspects matching aspectFilter if active
+  const getRelevantAspects = (stmt: StatementAnalysisOutput) => {
+    if (!normalizedAspectFilter) return stmt.aspects;
+    return stmt.aspects.filter(
+      (a) =>
+        a.aspectCategory.toLowerCase() === normalizedAspectFilter ||
+        (a.aspectTerm && a.aspectTerm.toLowerCase() === normalizedAspectFilter)
+    );
+  };
 
   // Group into time buckets
   const bucketMap = new Map<
@@ -226,20 +363,14 @@ export function runTemporalAnalysis(params: {
   const buckets: TemporalBucketPoint[] = Array.from(bucketMap.values())
     .sort((a, b) => a.periodKey.localeCompare(b.periodKey))
     .map((b) => {
-      const sentimentCounts: Record<OverallSentiment, number> = {
-        Positive: 0,
-        Negative: 0,
-        Neutral: 0,
-        Mixed: 0,
-      };
+      const rates = summarizeSentimentRates(b.items);
       const aspectStats = new Map<
         string,
         { aspectCategory: string; mentions: number; positive: number; negative: number; neutral: number }
       >();
 
       for (const item of b.items) {
-        sentimentCounts[item.stmt.overallSentiment] += 1;
-        for (const asp of item.stmt.aspects) {
+        for (const asp of getRelevantAspects(item.stmt)) {
           const entry = aspectStats.get(asp.aspectCategory) ?? {
             aspectCategory: asp.aspectCategory,
             mentions: 0,
@@ -255,14 +386,15 @@ export function runTemporalAnalysis(params: {
         }
       }
 
-      const total = b.items.length;
       return {
         periodKey: b.periodKey,
         periodLabel: b.periodLabel,
-        totalStatements: total,
-        sentimentCounts,
-        negativeRatePct: Number(((sentimentCounts.Negative / Math.max(1, total)) * 100).toFixed(1)),
-        positiveRatePct: Number(((sentimentCounts.Positive / Math.max(1, total)) * 100).toFixed(1)),
+        totalStatements: b.items.length,
+        sentimentCounts: rates.counts,
+        negativeRatePct: rates.negativePct,
+        positiveRatePct: rates.positivePct,
+        neutralRatePct: rates.neutralPct,
+        mixedRatePct: rates.mixedPct,
         aspectBreakdown: Array.from(aspectStats.values())
           .map((a) => ({
             ...a,
@@ -271,6 +403,54 @@ export function runTemporalAnalysis(params: {
           .sort((a, b2) => b2.mentions - a.mentions),
       };
     });
+
+  // Top aspects frequency series across chronological buckets
+  const aspectTotals = new Map<
+    string,
+    { total: number; positive: number; negative: number; neutral: number }
+  >();
+  for (const b of buckets) {
+    for (const asp of b.aspectBreakdown) {
+      const cur = aspectTotals.get(asp.aspectCategory) ?? {
+        total: 0,
+        positive: 0,
+        negative: 0,
+        neutral: 0,
+      };
+      cur.total += asp.mentions;
+      cur.positive += asp.positive;
+      cur.negative += asp.negative;
+      cur.neutral += asp.neutral;
+      aspectTotals.set(asp.aspectCategory, cur);
+    }
+  }
+
+  const topAspectNames = Array.from(aspectTotals.entries())
+    .sort((a, b) => b[1].total - a[1].total)
+    .slice(0, 6)
+    .map(([name]) => name);
+
+  const topAspectsSeries: TemporalAspectSeriesItem[] = topAspectNames.map((aspectName) => {
+    const totals = aspectTotals.get(aspectName)!;
+    return {
+      aspectCategory: aspectName,
+      totalMentions: totals.total,
+      positiveCount: totals.positive,
+      negativeCount: totals.negative,
+      neutralCount: totals.neutral,
+      points: buckets.map((b) => {
+        const match = b.aspectBreakdown.find((x) => x.aspectCategory === aspectName);
+        return {
+          periodKey: b.periodKey,
+          periodLabel: b.periodLabel,
+          mentions: match?.mentions ?? 0,
+          positive: match?.positive ?? 0,
+          negative: match?.negative ?? 0,
+          neutral: match?.neutral ?? 0,
+        };
+      }),
+    };
+  });
 
   // Determine Period A vs Period B (explicit date windows OR chronological midpoint split)
   let periodAItems: DatedStatement[] = [];
@@ -304,10 +484,34 @@ export function runTemporalAnalysis(params: {
         : 'Recent Period';
   }
 
+  let periodSummary: TemporalPeriodComparisonSummary | null = null;
+  if (periodALabel && periodBLabel && (periodAItems.length > 0 || periodBItems.length > 0)) {
+    const ratesA = summarizeSentimentRates(periodAItems);
+    const ratesB = summarizeSentimentRates(periodBItems);
+    periodSummary = {
+      periodALabel,
+      periodBLabel,
+      periodACount: periodAItems.length,
+      periodBCount: periodBItems.length,
+      periodASentimentCounts: ratesA.counts,
+      periodBSentimentCounts: ratesB.counts,
+      periodAPositivePct: ratesA.positivePct,
+      periodANegativePct: ratesA.negativePct,
+      periodANeutralPct: ratesA.neutralPct,
+      periodAMixedPct: ratesA.mixedPct,
+      periodBPositivePct: ratesB.positivePct,
+      periodBNegativePct: ratesB.negativePct,
+      periodBNeutralPct: ratesB.neutralPct,
+      periodBMixedPct: ratesB.mixedPct,
+      positiveDeltaPct: Number((ratesB.positivePct - ratesA.positivePct).toFixed(1)),
+      negativeDeltaPct: Number((ratesB.negativePct - ratesA.negativePct).toFixed(1)),
+    };
+  }
+
   // Per-aspect shift & complaint spike detection
   const allAspectNames = new Set<string>();
   for (const item of dated) {
-    for (const asp of item.stmt.aspects) {
+    for (const asp of getRelevantAspects(item.stmt)) {
       allAspectNames.add(asp.aspectCategory);
     }
   }
@@ -315,24 +519,28 @@ export function runTemporalAnalysis(params: {
   const aspectShifts: TemporalAspectShift[] = [];
   for (const aspectName of allAspectNames) {
     let earlyMentions = 0;
+    let earlyPos = 0;
     let earlyNeg = 0;
     let lateMentions = 0;
+    let latePos = 0;
     let lateNeg = 0;
     const examples: TemporalAspectShift['supportingExamples'] = [];
 
     for (const item of periodAItems) {
-      for (const asp of item.stmt.aspects) {
+      for (const asp of getRelevantAspects(item.stmt)) {
         if (asp.aspectCategory === aspectName) {
           earlyMentions += 1;
+          if (asp.sentiment === 'Positive') earlyPos += 1;
           if (asp.sentiment === 'Negative') earlyNeg += 1;
         }
       }
     }
 
     for (const item of periodBItems) {
-      for (const asp of item.stmt.aspects) {
+      for (const asp of getRelevantAspects(item.stmt)) {
         if (asp.aspectCategory === aspectName) {
           lateMentions += 1;
+          if (asp.sentiment === 'Positive') latePos += 1;
           if (asp.sentiment === 'Negative') {
             lateNeg += 1;
             if (examples.length < 3) {
@@ -349,10 +557,10 @@ export function runTemporalAnalysis(params: {
       }
     }
 
-    // Also ensure supporting examples exist even for improving/stable aspects
+    // Ensure supporting examples exist even for improving/stable aspects
     if (examples.length === 0) {
       for (const item of dated) {
-        for (const asp of item.stmt.aspects) {
+        for (const asp of getRelevantAspects(item.stmt)) {
           if (asp.aspectCategory === aspectName && examples.length < 2) {
             examples.push({
               statementId: item.stmt.statementId,
@@ -366,12 +574,21 @@ export function runTemporalAnalysis(params: {
       }
     }
 
-    const totalMentions = earlyMentions + lateMentions || dated.filter((d) => d.stmt.aspects.some((a) => a.aspectCategory === aspectName)).length;
+    const totalMentions =
+      earlyMentions + lateMentions ||
+      dated.filter((d) => getRelevantAspects(d.stmt).some((a) => a.aspectCategory === aspectName))
+        .length;
+    const earlyPositivePct =
+      earlyMentions > 0 ? Number(((earlyPos / earlyMentions) * 100).toFixed(1)) : 0;
+    const latePositivePct =
+      lateMentions > 0 ? Number(((latePos / lateMentions) * 100).toFixed(1)) : 0;
+    const positiveDelta = Number((latePositivePct - earlyPositivePct).toFixed(1));
+
     const earlyNegativePct =
       earlyMentions > 0 ? Number(((earlyNeg / earlyMentions) * 100).toFixed(1)) : 0;
     const lateNegativePct =
       lateMentions > 0 ? Number(((lateNeg / lateMentions) * 100).toFixed(1)) : 0;
-    const delta = Number((lateNegativePct - earlyNegativePct).toFixed(1));
+    const negativeDelta = Number((lateNegativePct - earlyNegativePct).toFixed(1));
 
     // Bucket-level complaint spike z-score across buckets
     let spikeZScore: number | null = null;
@@ -381,8 +598,7 @@ export function runTemporalAnalysis(params: {
         (b) => b.aspectBreakdown.find((x) => x.aspectCategory === aspectName)?.negative ?? 0
       );
       const mean = series.reduce((a, c) => a + c, 0) / series.length;
-      const variance =
-        series.reduce((a, c) => a + (c - mean) * (c - mean), 0) / series.length;
+      const variance = series.reduce((a, c) => a + (c - mean) * (c - mean), 0) / series.length;
       const std = Math.sqrt(variance);
       const lastVal = series[series.length - 1] ?? 0;
       if (std > 0) {
@@ -396,9 +612,9 @@ export function runTemporalAnalysis(params: {
     let trendStatus: TemporalAspectShift['trendStatus'] = 'Stable';
     if (earlyNeg === 0 && lateNeg >= 2) {
       trendStatus = 'Emerging Negative';
-    } else if (delta >= 12 && lateNeg >= 1) {
+    } else if (negativeDelta >= 12 && lateNeg >= 1) {
       trendStatus = 'Deteriorating';
-    } else if (delta <= -12 && earlyNeg >= 1) {
+    } else if (negativeDelta <= -12 && earlyNeg >= 1) {
       trendStatus = 'Improving';
     }
 
@@ -409,9 +625,12 @@ export function runTemporalAnalysis(params: {
       latePeriodLabel: periodBLabel ?? 'Recent Period',
       earlyMentions,
       lateMentions,
+      earlyPositivePct,
+      latePositivePct,
+      positiveRateDeltaPct: positiveDelta,
       earlyNegativePct,
       lateNegativePct,
-      negativeRateDeltaPct: delta,
+      negativeRateDeltaPct: negativeDelta,
       trendStatus,
       isComplaintSpike,
       spikeZScore,
@@ -429,7 +648,7 @@ export function runTemporalAnalysis(params: {
     { negativeMentions: number; expressions: Map<string, number>; quotes: string[] }
   >();
   for (const item of dated) {
-    for (const asp of item.stmt.aspects) {
+    for (const asp of getRelevantAspects(item.stmt)) {
       if (asp.sentiment !== 'Negative') continue;
       const entry = complaintMap.get(asp.aspectCategory) ?? {
         negativeMentions: 0,
@@ -466,23 +685,33 @@ export function runTemporalAnalysis(params: {
   return {
     granularity,
     totalRecordsInspected: params.statements.length,
+    validTimestampCount,
     parsedTimestampCount: dated.length,
+    filteredOutByCriteriaCount,
     missingTimestampCount,
+    invalidTimestampCount,
     invalidTimestampExamples,
+    invalidTimestampDetails,
     earliestDate,
     latestDate,
     periodALabel,
     periodBLabel,
+    periodSummary,
     buckets,
+    topAspectsSeries,
     aspectShifts,
     emergingNegativeAspects: aspectShifts.filter((s) => s.trendStatus === 'Emerging Negative'),
     improvingAspects: aspectShifts.filter((s) => s.trendStatus === 'Improving'),
     deterioratingAspects: aspectShifts.filter((s) => s.trendStatus === 'Deteriorating'),
     recurringComplaints,
-    methodologyNote: `Parsed ${dated.length} valid timestamped records (${missingTimestampCount} records excluded due to missing or invalid dates; timestamps are never fabricated). Trends compare ${
+    batchLevelFallback: {
+      batchesWithoutIndividualTimestamps,
+      limitationNote: batchLimitationNote,
+    },
+    methodologyNote: `Inspected ${params.statements.length} statements: ${validTimestampCount} had valid individual timestamps (${dated.length} matched active filters), ${missingTimestampCount} had missing timestamps, and ${invalidTimestampCount} had invalid dates (excluded without fabrication). Trends compare ${
       periodALabel ?? 'Period A'
     } against ${periodBLabel ?? 'Period B'} across ${buckets.length} ${granularity} bucket(s).`,
     causationCaveat:
-      'Temporal correlation does not establish causation: spikes or shifts in negative aspect share reflect observed comment volume over the selected dates and may stem from external events, sampling skew, or product changes.',
+      'Temporal correlation does not establish causation: spikes or shifts in aspect sentiment reflect observed comment volume over the selected dates and may stem from external events, sampling skew, or product changes.',
   };
 }

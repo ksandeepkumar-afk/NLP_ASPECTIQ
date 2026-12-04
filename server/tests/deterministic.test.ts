@@ -6,6 +6,8 @@ import {
 } from '../nlp/explainabilityEngine.ts';
 import { parseStrictTimestamp, runTemporalAnalysis } from '../nlp/temporalEngine.ts';
 import { computeBatchAggregations } from '../routes/absaRoutes.ts';
+import { buildCsvDatasetPreview } from '../../src/services/csvParser.ts';
+import { inspectTimestampValue, normalizeTimestampIso } from '../../src/utils/timestamp.ts';
 import {
   classifyGeminiError,
   DEFAULT_GEMINI_MODEL,
@@ -145,15 +147,34 @@ test('explainabilityEngine enforces verbatim evidence grounding, suppresses hall
   assert.ok(abstainedRes.reliability.abstentionReason);
 });
 
-test('temporalEngine strictly parses dates, tracks invalid dates without fabrication, detects deteriorating aspects and spikes', () => {
+test('temporalEngine strictly parses common date formats, distinguishes valid/missing/invalid dates, supports weekly/monthly aggregation, filters, and period comparisons', () => {
   assert.ok(parseStrictTimestamp('2026-11-18') instanceof Date);
+  assert.equal(normalizeTimestampIso('2026-11-18'), '2026-11-18T00:00:00.000Z');
+  assert.equal(normalizeTimestampIso('10/13/2026'), '2026-10-13T00:00:00.000Z');
+  assert.equal(normalizeTimestampIso('18/10/2026'), '2026-10-18T00:00:00.000Z');
+  assert.equal(normalizeTimestampIso('Oct 24, 2026'), '2026-10-24T00:00:00.000Z');
+  assert.equal(normalizeTimestampIso('20261030'), '2026-10-30T00:00:00.000Z');
+  assert.equal(normalizeTimestampIso('2026-10-08T14:20:00Z'), '2026-10-08T14:20:00.000Z');
+
+  // Strict calendar & placeholder rejection (no date rollover or fabrication)
+  assert.equal(parseStrictTimestamp('2026-02-30'), null);
+  assert.equal(parseStrictTimestamp('2025-02-29'), null);
+  assert.equal(parseStrictTimestamp('2026-04-31'), null);
   assert.equal(parseStrictTimestamp('not-a-date'), null);
   assert.equal(parseStrictTimestamp('12345'), null);
+  assert.equal(parseStrictTimestamp('N/A'), null);
+  assert.equal(inspectTimestampValue(null).ok, false);
+  const emptyTs = inspectTimestampValue('');
+  assert.equal(emptyTs.ok, false);
+  if (!emptyTs.ok) assert.equal(emptyTs.status, 'missing');
+  const invalidTs = inspectTimestampValue('2026-02-30');
+  assert.equal(invalidTs.ok, false);
+  if (!invalidTs.ok) assert.equal(invalidTs.status, 'invalid');
 
   const statements: StatementAnalysisOutput[] = [
     makeBaseStatement({
       statementId: 'T1',
-      timestamp: '2026-11-01',
+      timestamp: '2026-10-05',
       originalText: 'Battery life was great on day one.',
       overallSentiment: 'Positive',
       aspects: [
@@ -172,8 +193,8 @@ test('temporalEngine strictly parses dates, tracks invalid dates without fabrica
     }),
     makeBaseStatement({
       statementId: 'T2',
-      timestamp: '2026-11-02',
-      originalText: 'Battery held up well during travel.',
+      timestamp: '10/14/2026',
+      originalText: 'Battery held up well during travel and camera was crisp.',
       overallSentiment: 'Positive',
       aspects: [
         {
@@ -187,11 +208,22 @@ test('temporalEngine strictly parses dates, tracks invalid dates without fabrica
           endOffset: 7,
           evidencePhrase: 'Battery held up well',
         },
+        {
+          id: 'a2b',
+          aspectTerm: 'camera',
+          aspectCategory: 'Camera',
+          isImplicit: false,
+          opinionExpression: 'crisp',
+          sentiment: 'Positive',
+          startOffset: 40,
+          endOffset: 46,
+          evidencePhrase: 'camera was crisp',
+        },
       ],
     }),
     makeBaseStatement({
       statementId: 'T3',
-      timestamp: '2026-11-10',
+      timestamp: '2026-11-03',
       originalText: 'Battery drains fast now.',
       overallSentiment: 'Negative',
       aspects: [
@@ -210,7 +242,7 @@ test('temporalEngine strictly parses dates, tracks invalid dates without fabrica
     }),
     makeBaseStatement({
       statementId: 'T4',
-      timestamp: '2026-11-15',
+      timestamp: '15/11/2026',
       originalText: 'Battery overheats and drains constantly.',
       overallSentiment: 'Negative',
       aspects: [
@@ -229,7 +261,7 @@ test('temporalEngine strictly parses dates, tracks invalid dates without fabrica
     }),
     makeBaseStatement({
       statementId: 'T5',
-      timestamp: '2026-11-15',
+      timestamp: 'Nov 16, 2026',
       originalText: 'Battery is terrible after update.',
       overallSentiment: 'Negative',
       aspects: [
@@ -248,21 +280,104 @@ test('temporalEngine strictly parses dates, tracks invalid dates without fabrica
     }),
     makeBaseStatement({
       statementId: 'T-BAD-DATE',
-      timestamp: 'invalid-date-string',
-      originalText: 'Missing valid date.',
+      timestamp: '2026-02-30',
+      originalText: 'Invalid calendar date.',
+      overallSentiment: 'Neutral',
+    }),
+    makeBaseStatement({
+      statementId: 'T-MISSING-DATE',
+      timestamp: null,
+      originalText: 'Untimestamped record.',
       overallSentiment: 'Neutral',
     }),
   ];
 
-  const report = runTemporalAnalysis({ statements, granularity: 'day' });
-  assert.equal(report.totalRecordsInspected, 6);
-  assert.equal(report.parsedTimestampCount, 5);
-  assert.equal(report.missingTimestampCount, 1);
-  assert.deepEqual(report.invalidTimestampExamples, ['invalid-date-string']);
-  assert.equal(report.earliestDate, '2026-11-01');
-  assert.equal(report.latestDate, '2026-11-15');
-  assert.ok(report.emergingNegativeAspects.some((a) => a.aspectCategory === 'Battery'));
-  assert.ok(report.recurringComplaints.some((c) => c.aspectCategory === 'Battery'));
+  // Weekly aggregation
+  const weeklyReport = runTemporalAnalysis({
+    statements,
+    batchContext: [
+      {
+        batchId: 'B-UNTIMESTAMPED',
+        datasetName: 'Legacy Batch',
+        analyzedAt: '2026-12-01T10:00:00.000Z',
+        statements: [statements[6]],
+      },
+    ],
+    granularity: 'week',
+  });
+  assert.equal(weeklyReport.totalRecordsInspected, 7);
+  assert.equal(weeklyReport.validTimestampCount, 5);
+  assert.equal(weeklyReport.parsedTimestampCount, 5);
+  assert.equal(weeklyReport.missingTimestampCount, 1);
+  assert.equal(weeklyReport.invalidTimestampCount, 1);
+  assert.deepEqual(weeklyReport.invalidTimestampExamples, ['2026-02-30']);
+  assert.equal(weeklyReport.invalidTimestampDetails[0].statementId, 'T-BAD-DATE');
+  assert.equal(weeklyReport.earliestDate, '2026-10-05');
+  assert.equal(weeklyReport.latestDate, '2026-11-16');
+  assert.ok(weeklyReport.buckets.length >= 4);
+  assert.ok(weeklyReport.emergingNegativeAspects.some((a) => a.aspectCategory === 'Battery'));
+  assert.ok(weeklyReport.recurringComplaints.some((c) => c.aspectCategory === 'Battery'));
+  assert.ok(weeklyReport.periodSummary !== null);
+  assert.ok(weeklyReport.periodSummary!.negativeDeltaPct > 0);
+  assert.ok(weeklyReport.topAspectsSeries.some((s) => s.aspectCategory === 'Battery'));
+  assert.equal(weeklyReport.batchLevelFallback.batchesWithoutIndividualTimestamps.length, 1);
+  assert.ok(weeklyReport.batchLevelFallback.limitationNote);
+
+  // Monthly aggregation
+  const monthlyReport = runTemporalAnalysis({ statements, granularity: 'month' });
+  assert.deepEqual(
+    monthlyReport.buckets.map((b) => b.periodKey),
+    ['2026-10', '2026-11']
+  );
+
+  // Aspect & sentiment filtering
+  const cameraOnly = runTemporalAnalysis({
+    statements,
+    granularity: 'month',
+    aspectFilter: 'Camera',
+  });
+  assert.equal(cameraOnly.parsedTimestampCount, 1);
+  assert.equal(cameraOnly.aspectShifts.length, 1);
+  assert.equal(cameraOnly.aspectShifts[0].aspectCategory, 'Camera');
+
+  const negOnly = runTemporalAnalysis({
+    statements,
+    granularity: 'month',
+    sentimentFilter: 'Negative',
+  });
+  assert.equal(negOnly.parsedTimestampCount, 3);
+  assert.equal(negOnly.filteredOutByCriteriaCount, 2);
+
+  // CSV preview validation distinguishes valid/missing/invalid dates without breaking untimestamped CSVs
+  const preview = buildCsvDatasetPreview(
+    {
+      fileName: 'mixed-dates.csv',
+      fileSizeBytes: 512,
+      headers: ['statement_id', 'timestamp', 'text'],
+      rawRows: [
+        ['R1', '10/13/2026', 'Valid US date statement.'],
+        ['R2', '2026-02-30', 'Invalid calendar date statement.'],
+        ['R3', '', 'Missing date statement.'],
+      ],
+      autoDetectedColumn: 'text',
+      selectedColumn: 'text',
+      idColumn: 'statement_id',
+      speakerColumn: null,
+      timestampColumn: 'timestamp',
+      entityColumn: null,
+      fatalError: null,
+    },
+    'text',
+    null,
+    'timestamp',
+    null
+  );
+  assert.equal(preview.validTimestampRows, 1);
+  assert.equal(preview.invalidTimestampRows, 1);
+  assert.equal(preview.missingTimestampRows, 1);
+  assert.equal(preview.rows[0].timestamp, '2026-10-13T00:00:00.000Z');
+  assert.equal(preview.timestampErrors.length, 1);
+  assert.equal(preview.timestampErrors[0].rawTimestamp, '2026-02-30');
 });
 
 test('computeBatchAggregations summarizes sentiment, sarcasm, negation, and aspects accurately', () => {

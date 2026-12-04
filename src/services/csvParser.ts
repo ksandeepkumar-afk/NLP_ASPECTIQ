@@ -1,9 +1,11 @@
 import {
   ConversationMessageInput,
   CsvDatasetPreview,
+  CsvTimestampValidationError,
   ParsedCsvDocument,
   RawStatementInputRow,
 } from '../types/absa';
+import { inspectTimestampValue } from '../utils/timestamp';
 
 const MAX_CSV_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 export const MIN_STATEMENT_LENGTH = 2;
@@ -29,7 +31,18 @@ const COMMON_TEXT_COLUMN_NAMES = [
 
 const COMMON_ID_COLUMN_NAMES = ['statement_id', 'message_id', 'review_id', 'id', 'row_id'];
 const COMMON_SPEAKER_COLUMN_NAMES = ['speaker', 'author', 'user', 'sender', 'role', 'name'];
-const COMMON_TIMESTAMP_COLUMN_NAMES = ['timestamp', 'date', 'created_at', 'time', 'datetime'];
+const COMMON_TIMESTAMP_COLUMN_NAMES = [
+  'timestamp',
+  'date',
+  'created_at',
+  'review_date',
+  'posted_at',
+  'submitted_at',
+  'comment_date',
+  'datetime',
+  'time',
+  'created',
+];
 const COMMON_ENTITY_COLUMN_NAMES = [
   'entity',
   'product',
@@ -190,6 +203,10 @@ export function buildCsvDatasetPreview(
       validRows: 0,
       duplicateRows: 0,
       invalidRows: 0,
+      validTimestampRows: 0,
+      missingTimestampRows: 0,
+      invalidTimestampRows: 0,
+      timestampErrors: [],
       rows: [],
       fatalError: doc.fatalError,
     };
@@ -209,6 +226,10 @@ export function buildCsvDatasetPreview(
       validRows: 0,
       duplicateRows: 0,
       invalidRows: 0,
+      validTimestampRows: 0,
+      missingTimestampRows: 0,
+      invalidTimestampRows: 0,
+      timestampErrors: [],
       rows: [],
       fatalError: null,
     };
@@ -229,6 +250,10 @@ export function buildCsvDatasetPreview(
       validRows: 0,
       duplicateRows: 0,
       invalidRows: 0,
+      validTimestampRows: 0,
+      missingTimestampRows: 0,
+      invalidTimestampRows: 0,
+      timestampErrors: [],
       rows: [],
       fatalError: `Selected column "${chosenTextColumn}" was not found in CSV headers.`,
     };
@@ -241,9 +266,13 @@ export function buildCsvDatasetPreview(
 
   const seenNormalized = new Map<string, number>();
   const rows: RawStatementInputRow[] = [];
+  const timestampErrors: CsvTimestampValidationError[] = [];
   let validCount = 0;
   let duplicateCount = 0;
   let invalidCount = 0;
+  let validTimestampRows = 0;
+  let missingTimestampRows = 0;
+  let invalidTimestampRows = 0;
 
   for (let i = 0; i < doc.rawRows.length; i += 1) {
     const values = doc.rawRows[i];
@@ -257,7 +286,7 @@ export function buildCsvDatasetPreview(
       speakerColIndex !== -1 && values[speakerColIndex]
         ? values[speakerColIndex].trim() || null
         : null;
-    const timestamp =
+    const rawTimestamp =
       timeColIndex !== -1 && values[timeColIndex]
         ? values[timeColIndex].trim() || null
         : null;
@@ -265,6 +294,34 @@ export function buildCsvDatasetPreview(
       entityColIndex !== -1 && values[entityColIndex]
         ? values[entityColIndex].trim() || null
         : null;
+
+    let normalizedTimestamp: string | null = null;
+    let timestampStatus: 'valid' | 'missing' | 'invalid' = 'missing';
+    let timestampError: string | null = null;
+
+    if (rawTimestamp !== null) {
+      const inspected = inspectTimestampValue(rawTimestamp);
+      if (inspected.ok) {
+        normalizedTimestamp = inspected.isoTimestamp;
+        timestampStatus = 'valid';
+        validTimestampRows += 1;
+      } else if (inspected.status === 'invalid') {
+        normalizedTimestamp = rawTimestamp;
+        timestampStatus = 'invalid';
+        timestampError = inspected.reason;
+        invalidTimestampRows += 1;
+        timestampErrors.push({
+          rowNumber,
+          statementId,
+          rawTimestamp,
+          error: inspected.reason,
+        });
+      } else {
+        missingTimestampRows += 1;
+      }
+    } else {
+      missingTimestampRows += 1;
+    }
 
     let validationError: string | null = null;
     let isDuplicate = false;
@@ -295,7 +352,10 @@ export function buildCsvDatasetPreview(
       rowNumber,
       statementId,
       speaker,
-      timestamp,
+      timestamp: normalizedTimestamp,
+      rawTimestamp,
+      timestampStatus,
+      timestampError,
       entity,
       text,
       isValid,
@@ -317,6 +377,10 @@ export function buildCsvDatasetPreview(
     validRows: validCount,
     duplicateRows: duplicateCount,
     invalidRows: invalidCount,
+    validTimestampRows,
+    missingTimestampRows,
+    invalidTimestampRows,
+    timestampErrors,
     rows,
     fatalError: null,
   };

@@ -220,11 +220,19 @@ export function exportAspectDiscoveryJson(run: AspectDiscoveryRun): void {
 
 export function downloadCsvIngestionTemplate(): void {
   const csvRows = [
-    'statement_id,entity,speaker,timestamp,statement',
-    'STMT-001,Phone Alpha,Customer A,2026-11-18,"The new update looks fantastic, but battery endurance drops rapidly."',
-    'STMT-002,Phone Alpha,Customer B,2026-11-19,"Wow, another brilliant decision! Now everything is broken."',
-    'STMT-003,Phone Beta,Customer C,2026-11-20,"Camera quality is crisp and charging speed is remarkably fast."',
-    'STMT-004,Phone Beta,Customer D,2026-11-21,"I appreciate your support team, but I disagree with your conclusion."',
+    'statement_id,entity,speaker,timestamp,text',
+    'STMT-001,Phone Alpha,Customer A,2026-10-05,"Camera quality is crisp and night portraits look remarkably natural."',
+    'STMT-002,Phone Alpha,Customer B,2026-10-07,"Battery life easily lasts a full workday and fast charging is convenient."',
+    'STMT-003,Phone Alpha,Customer C,2026-10-14,"Display brightness is great outdoors, though speaker volume is average."',
+    'STMT-004,Phone Alpha,Customer D,2026-10-16,"Customer support answered my setup question politely in minutes."',
+    'STMT-005,Phone Alpha,Customer E,2026-10-22,"Battery drains faster since the October patch, though camera remains sharp."',
+    'STMT-006,Phone Alpha,Customer F,2026-10-25,"Charging speed slowed down noticeably after the firmware update."',
+    'STMT-007,Phone Alpha,Customer G,2026-11-02,"My phone battery overheats and drops 30% overnight."',
+    'STMT-008,Phone Alpha,Customer H,2026-11-04,"Wow, another brilliant update! Now battery backup is broken."',
+    'STMT-009,Phone Alpha,Customer I,2026-11-09,"Support chat kept me waiting forty minutes without a helpful answer."',
+    'STMT-010,Phone Alpha,Customer J,2026-11-12,"Camera stabilization improved in video mode, very smooth footage."',
+    'STMT-011,Phone Alpha,Customer K,2026-11-16,"Battery replacement fixed my overheating issue, finally satisfied."',
+    'STMT-012,Phone Alpha,Customer L,2026-11-18,"Display colors stay accurate and customer support followed up promptly."',
   ];
 
   triggerDownload('aspectiq-batch-template.csv', csvRows.join('\n'), 'text/csv;charset=utf-8');

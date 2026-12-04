@@ -95,6 +95,7 @@ export function BatchIntelligenceView({
     parsedDoc?.entityColumn ?? null
   );
   const [excludeCsvDuplicates, setExcludeCsvDuplicates] = useState(true);
+  const [excludeInvalidTimestamps, setExcludeInvalidTimestamps] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -143,10 +144,13 @@ export function BatchIntelligenceView({
 
   const csvRowsReady = useMemo(() => {
     if (!preview) return [];
-    return preview.rows.filter(
-      (r) => r.isValid || (r.isDuplicate && !excludeCsvDuplicates)
-    );
-  }, [preview, excludeCsvDuplicates]);
+    return preview.rows.filter((r) => {
+      const textReady = r.isValid || (r.isDuplicate && !excludeCsvDuplicates);
+      if (!textReady) return false;
+      if (excludeInvalidTimestamps && r.timestampStatus === 'invalid') return false;
+      return true;
+    });
+  }, [preview, excludeCsvDuplicates, excludeInvalidTimestamps]);
 
   const resetDownstreamExplore = () => {
     setSemanticMatches(null);
@@ -517,6 +521,19 @@ export function BatchIntelligenceView({
                       {preview.totalRows} total · {preview.validRows} valid ·{' '}
                       {preview.duplicateRows} duplicates · {preview.invalidRows} invalid
                     </span>
+                    {preview.timestampColumn && (
+                      <span className="font-mono text-[#0F766E] tabular-nums">
+                        Dates ({preview.timestampColumn}): {preview.validTimestampRows} valid ·{' '}
+                        {preview.missingTimestampRows} missing ·{' '}
+                        <span
+                          className={
+                            preview.invalidTimestampRows > 0 ? 'text-[#B43D25] font-semibold' : ''
+                          }
+                        >
+                          {preview.invalidTimestampRows} invalid
+                        </span>
+                      </span>
+                    )}
                     {preview.duplicateRows > 0 && (
                       <label className="inline-flex items-center gap-1.5 text-[#44403C] cursor-pointer">
                         <input
@@ -526,6 +543,17 @@ export function BatchIntelligenceView({
                           className="rounded border-[#DED8CE] text-[#0F766E] focus:ring-[#0F766E]"
                         />
                         <span>Skip duplicates</span>
+                      </label>
+                    )}
+                    {preview.invalidTimestampRows > 0 && (
+                      <label className="inline-flex items-center gap-1.5 text-[#9E3520] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={excludeInvalidTimestamps}
+                          onChange={(e) => setExcludeInvalidTimestamps(e.target.checked)}
+                          className="rounded border-[#F4D0C8] text-[#B43D25] focus:ring-[#B43D25]"
+                        />
+                        <span>Skip invalid-date rows ({preview.invalidTimestampRows})</span>
                       </label>
                     )}
                   </div>
@@ -550,6 +578,35 @@ export function BatchIntelligenceView({
                     </span>
                   </button>
                 </div>
+
+                {preview.timestampErrors.length > 0 && (
+                  <div
+                    role="status"
+                    className="p-3.5 bg-[#FDF6E9] border border-[#EFE0BF] rounded-xl text-xs text-[#7C4508] space-y-2"
+                  >
+                    <p className="font-semibold flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 text-[#B46914] shrink-0" aria-hidden="true" />
+                      <span>
+                        {preview.invalidTimestampRows} row(s) contain unrecognized date formats
+                        (valid dates are normalized to ISO-8601; invalid dates are excluded from
+                        Temporal Intelligence unless skipped above):
+                      </span>
+                    </p>
+                    <ul className="space-y-1 font-mono text-[11px] pl-5 list-disc">
+                      {preview.timestampErrors.slice(0, 6).map((err) => (
+                        <li key={`${err.rowNumber}-${err.statementId}`}>
+                          Row {err.rowNumber} ({err.statementId}): &ldquo;{err.rawTimestamp}&rdquo; —{' '}
+                          <span className="font-sans">{err.error}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {preview.timestampErrors.length > 6 && (
+                      <p className="text-[11px] text-[#9A560B]">
+                        ...and {preview.timestampErrors.length - 6} more invalid date row(s).
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1145,7 +1202,14 @@ export function BatchIntelligenceView({
                           <span className="block text-[#57534E] font-sans">{stmt.speaker}</span>
                         )}
                         {stmt.timestamp && (
-                          <span className="block text-[#78716C] text-[11px]">{stmt.timestamp}</span>
+                          <span
+                            className="block text-[#78716C] text-[11px]"
+                            title={stmt.timestamp}
+                          >
+                            {stmt.timestamp.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(stmt.timestamp)
+                              ? stmt.timestamp.slice(0, 10)
+                              : stmt.timestamp}
+                          </span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 max-w-md align-top space-y-1">

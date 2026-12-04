@@ -151,6 +151,9 @@ export interface RawStatementInputRow {
   statementId: string;
   speaker: string | null;
   timestamp: string | null;
+  rawTimestamp?: string | null;
+  timestampStatus?: 'valid' | 'missing' | 'invalid';
+  timestampError?: string | null;
   entity?: string | null;
   text: string;
   isValid: boolean;
@@ -172,6 +175,13 @@ export interface ParsedCsvDocument {
   fatalError: string | null;
 }
 
+export interface CsvTimestampValidationError {
+  rowNumber: number;
+  statementId: string;
+  rawTimestamp: string;
+  error: string;
+}
+
 export interface CsvDatasetPreview {
   fileName: string;
   fileSizeBytes: number;
@@ -185,6 +195,10 @@ export interface CsvDatasetPreview {
   validRows: number;
   duplicateRows: number;
   invalidRows: number;
+  validTimestampRows: number;
+  missingTimestampRows: number;
+  invalidTimestampRows: number;
+  timestampErrors: CsvTimestampValidationError[];
   rows: RawStatementInputRow[];
   fatalError: string | null;
 }
@@ -233,6 +247,17 @@ export interface BatchAnalysisResult {
   aspectSummary: AspectSummaryEntry[];
   mostPositiveAspects: AspectSummaryEntry[];
   mostNegativeAspects: AspectSummaryEntry[];
+  timestampAudit?: {
+    hasIndividualTimestamps: boolean;
+    validTimestampCount: number;
+    missingTimestampCount: number;
+    invalidTimestampCount: number;
+    invalidTimestampSamples: Array<{
+      statementId: string;
+      rawTimestamp: string;
+      reason: string;
+    }>;
+  };
   results: StatementAnalysisOutput[];
 }
 
@@ -346,6 +371,8 @@ export interface TemporalBucketPoint {
   sentimentCounts: Record<OverallSentiment, number>;
   negativeRatePct: number;
   positiveRatePct: number;
+  neutralRatePct: number;
+  mixedRatePct: number;
   aspectBreakdown: Array<{
     aspectCategory: string;
     mentions: number;
@@ -363,6 +390,9 @@ export interface TemporalAspectShift {
   latePeriodLabel: string;
   earlyMentions: number;
   lateMentions: number;
+  earlyPositivePct: number;
+  latePositivePct: number;
+  positiveRateDeltaPct: number;
   earlyNegativePct: number;
   lateNegativePct: number;
   negativeRateDeltaPct: number;
@@ -378,17 +408,72 @@ export interface TemporalAspectShift {
   }>;
 }
 
+export interface TemporalPeriodComparisonSummary {
+  periodALabel: string;
+  periodBLabel: string;
+  periodACount: number;
+  periodBCount: number;
+  periodASentimentCounts: Record<OverallSentiment, number>;
+  periodBSentimentCounts: Record<OverallSentiment, number>;
+  periodAPositivePct: number;
+  periodANegativePct: number;
+  periodANeutralPct: number;
+  periodAMixedPct: number;
+  periodBPositivePct: number;
+  periodBNegativePct: number;
+  periodBNeutralPct: number;
+  periodBMixedPct: number;
+  positiveDeltaPct: number;
+  negativeDeltaPct: number;
+}
+
+export interface TemporalAspectSeriesItem {
+  aspectCategory: string;
+  totalMentions: number;
+  positiveCount: number;
+  negativeCount: number;
+  neutralCount: number;
+  points: Array<{
+    periodKey: string;
+    periodLabel: string;
+    mentions: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+  }>;
+}
+
+export interface BatchLevelTimestampInfo {
+  batchId: string;
+  datasetName: string;
+  analyzedAt: string;
+  totalStatements: number;
+  validIndividualCount: number;
+  missingIndividualCount: number;
+  invalidIndividualCount: number;
+}
+
 export interface TemporalAnalysisReport {
   granularity: 'day' | 'week' | 'month';
   totalRecordsInspected: number;
+  validTimestampCount: number;
   parsedTimestampCount: number;
+  filteredOutByCriteriaCount: number;
   missingTimestampCount: number;
+  invalidTimestampCount: number;
   invalidTimestampExamples: string[];
+  invalidTimestampDetails: Array<{
+    statementId: string;
+    rawTimestamp: string;
+    reason: string;
+  }>;
   earliestDate: string | null;
   latestDate: string | null;
   periodALabel: string | null;
   periodBLabel: string | null;
+  periodSummary: TemporalPeriodComparisonSummary | null;
   buckets: TemporalBucketPoint[];
+  topAspectsSeries: TemporalAspectSeriesItem[];
   aspectShifts: TemporalAspectShift[];
   emergingNegativeAspects: TemporalAspectShift[];
   improvingAspects: TemporalAspectShift[];
@@ -399,6 +484,10 @@ export interface TemporalAnalysisReport {
     topExpressions: string[];
     sampleQuotes: string[];
   }>;
+  batchLevelFallback: {
+    batchesWithoutIndividualTimestamps: BatchLevelTimestampInfo[];
+    limitationNote: string | null;
+  };
   methodologyNote: string;
   causationCaveat: string;
 }
