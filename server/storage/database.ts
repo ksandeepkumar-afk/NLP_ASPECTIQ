@@ -55,27 +55,6 @@ export interface PredictionFeedbackRecord {
   correctedInterpretation: string | null;
 }
 
-export interface StoredEvaluationRecord {
-  id: string;
-  createdAt: string;
-  modelId: string;
-  modelName: string;
-  datasetName: string;
-  datasetSize: number;
-  trainSize: number;
-  testSize: number;
-  trainingTimeMs: number;
-  inferenceTimeMs: number;
-  accuracy: number;
-  precisionMacro: number;
-  recallMacro: number;
-  f1Macro: number;
-  labels: string[];
-  confusionMatrix: number[][];
-  lossHistory: Array<{ epoch: number; trainLoss: number; valLoss: number }>;
-  notes: string;
-}
-
 export interface ApiDiagnosticEvent {
   id: string;
   timestamp: string;
@@ -651,39 +630,6 @@ class SqliteHistoryRepository {
     return Number(res.changes) > 0;
   }
 
-  public saveEvaluationRun(record: StoredEvaluationRecord): void {
-    this.db
-      .prepare(
-        `
-      INSERT OR REPLACE INTO evaluation_runs
-      (id, created_at, model_id, model_name, dataset_name, payload_json)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `
-      )
-      .run(
-        record.id,
-        record.createdAt,
-        record.modelId,
-        record.modelName,
-        record.datasetName,
-        JSON.stringify(record)
-      );
-  }
-
-  public listEvaluationRuns(): StoredEvaluationRecord[] {
-    const rows = this.db
-      .prepare(
-        `
-      SELECT payload_json FROM evaluation_runs
-      ORDER BY created_at DESC
-      LIMIT 50
-    `
-      )
-      .all() as Array<{ payload_json: string }>;
-
-    return rows.map((r) => JSON.parse(r.payload_json) as StoredEvaluationRecord);
-  }
-
   // Aspect Discovery Cluster Persistence
   public saveAspectDiscoveryRun(run: {
     runId: string;
@@ -715,30 +661,6 @@ class SqliteHistoryRepository {
     return rows.map((r) => JSON.parse(r.payload_json) as T);
   }
 
-  // Evaluation Lab Persistence
-  public saveEvaluationLabRun(run: {
-    runId: string;
-    createdAt: string;
-    datasetName: string;
-  }): void {
-    this.db
-      .prepare(
-        `
-      INSERT OR REPLACE INTO evaluation_lab_runs
-      (id, created_at, dataset_name, payload_json)
-      VALUES (?, ?, ?, ?)
-    `
-      )
-      .run(run.runId, run.createdAt, run.datasetName, JSON.stringify(run));
-  }
-
-  public listEvaluationLabRuns<T = Record<string, unknown>>(): T[] {
-    const rows = this.db
-      .prepare('SELECT payload_json FROM evaluation_lab_runs ORDER BY created_at DESC LIMIT 30')
-      .all() as Array<{ payload_json: string }>;
-    return rows.map((r) => JSON.parse(r.payload_json) as T);
-  }
-
   // API Diagnostics Logging
   public logApiDiagnostic(event: Omit<ApiDiagnosticEvent, 'id' | 'timestamp'>): void {
     const id = `DIAG-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -762,109 +684,6 @@ class SqliteHistoryRepository {
         event.outputTokens,
         event.errorMessage
       );
-  }
-
-  public getDiagnosticsSnapshot(): {
-    tableCounts: {
-      analysisHistory: number;
-      batchRuns: number;
-      conversationRuns: number;
-      feedbackRecords: number;
-      evaluationRuns: number;
-      aspectDiscoveryRuns: number;
-      diagnosticsEvents: number;
-    };
-    apiUsageSummary: {
-      totalCallsLogged: number;
-      successfulCalls: number;
-      failedCalls: number;
-      avgLatencyMs: number | null;
-      totalPromptTokens: number;
-      totalOutputTokens: number;
-    };
-    recentLogs: ApiDiagnosticEvent[];
-  } {
-    const countOf = (table: string): number => {
-      const row = this.db.prepare(`SELECT COUNT(*) AS cnt FROM ${table}`).get() as { cnt: number };
-      return Number(row?.cnt ?? 0);
-    };
-
-    const agg = this.db
-      .prepare(
-        `
-      SELECT
-        COUNT(*) AS total,
-        SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS ok_cnt,
-        SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS err_cnt,
-        AVG(latency_ms) AS avg_lat,
-        SUM(COALESCE(prompt_tokens, 0)) AS prompt_tok,
-        SUM(COALESCE(output_tokens, 0)) AS output_tok
-      FROM api_diagnostics_log
-    `
-      )
-      .get() as {
-      total: number;
-      ok_cnt: number | null;
-      err_cnt: number | null;
-      avg_lat: number | null;
-      prompt_tok: number | null;
-      output_tok: number | null;
-    };
-
-    const logRows = this.db
-      .prepare(
-        `
-      SELECT id, timestamp, operation, model_name, status, latency_ms, prompt_tokens, output_tokens, error_message
-      FROM api_diagnostics_log
-      ORDER BY timestamp DESC
-      LIMIT 40
-    `
-      )
-      .all() as Array<{
-      id: string;
-      timestamp: string;
-      operation: string;
-      model_name: string;
-      status: 'success' | 'error';
-      latency_ms: number;
-      prompt_tokens: number | null;
-      output_tokens: number | null;
-      error_message: string | null;
-    }>;
-
-    return {
-      tableCounts: {
-        analysisHistory: countOf('analysis_history'),
-        batchRuns: countOf('batch_runs'),
-        conversationRuns: countOf('conversation_runs'),
-        feedbackRecords: countOf('prediction_feedback'),
-        evaluationRuns: countOf('evaluation_runs'),
-        aspectDiscoveryRuns: countOf('aspect_discovery_runs'),
-        diagnosticsEvents: countOf('api_diagnostics_log'),
-      },
-      apiUsageSummary: {
-        totalCallsLogged: Number(agg?.total ?? 0),
-        successfulCalls: Number(agg?.ok_cnt ?? 0),
-        failedCalls: Number(agg?.err_cnt ?? 0),
-        avgLatencyMs:
-          agg?.avg_lat !== null && agg?.avg_lat !== undefined
-            ? Number(Number(agg.avg_lat).toFixed(1))
-            : null,
-        totalPromptTokens: Number(agg?.prompt_tok ?? 0),
-        totalOutputTokens: Number(agg?.output_tok ?? 0),
-      },
-      recentLogs: logRows.map((r) => ({
-        id: r.id,
-        timestamp: r.timestamp,
-        operation: r.operation,
-        modelName: r.model_name,
-        status: r.status,
-        latencyMs: Number(r.latency_ms.toFixed(1)),
-        promptTokens: r.prompt_tokens,
-        outputTokens: r.output_tokens,
-        errorMessage: r.error_message,
-      })),
-    };
   }
 }
 

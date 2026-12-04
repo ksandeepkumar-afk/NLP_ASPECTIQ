@@ -1,13 +1,9 @@
 import {
-  AdaptiveRetrainReport,
   AspectDiscoveryRun,
   BatchAnalysisResult,
   BatchRowError,
-  ComparativeAnalysisReport,
   ConversationAnalysisResult,
   ConversationMessageInput,
-  EvaluationLabReport,
-  FeedbackAnalyticsSummary,
   HistorySummaryRecord,
   OverallSentiment,
   PredictionFeedbackRecord,
@@ -16,12 +12,9 @@ import {
   SingleAnalyzeResponse,
   StatementAnalysisOutput,
   StoredBatchSummary,
-  StoredEvaluationRecord,
-  SystemDiagnosticsReport,
   TemporalAnalysisReport,
   TopicClusterResult,
 } from '../types/absa';
-import type { ParsedLabeledSample } from './csvParser';
 
 export interface BackendHealthStatus {
   status: string;
@@ -435,47 +428,6 @@ export async function runTemporalAnalysisApi(params: {
   }
 }
 
-// Comparative Intelligence
-export async function runComparativeAnalysisApi(params: {
-  mode: 'datasets' | 'entities' | 'periods' | 'configs';
-  leftBatchId?: string;
-  rightBatchId?: string;
-  batchId?: string;
-  leftEntity?: string;
-  rightEntity?: string;
-  periodAStart?: string;
-  periodAEnd?: string;
-  periodBStart?: string;
-  periodBEnd?: string;
-}): Promise<{
-  ok: boolean;
-  report: ComparativeAnalysisReport | null;
-  errorMessage: string | null;
-}> {
-  try {
-    const resp = await fetch('/api/compare', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
-    });
-    const data = (await resp.json()) as {
-      ok?: boolean;
-      report?: ComparativeAnalysisReport;
-      errorMessage?: string;
-    };
-    if (!resp.ok || !data.ok || !data.report) {
-      return { ok: false, report: null, errorMessage: data.errorMessage ?? 'Comparison failed.' };
-    }
-    return { ok: true, report: data.report, errorMessage: null };
-  } catch (err) {
-    return {
-      ok: false,
-      report: null,
-      errorMessage: err instanceof Error ? err.message : 'Network error running comparison.',
-    };
-  }
-}
-
 export async function fetchHistory(filters?: {
   search?: string;
   sentiment?: string;
@@ -550,17 +502,6 @@ export async function fetchPredictionFeedback(): Promise<PredictionFeedbackRecor
   return data.records ?? [];
 }
 
-export async function fetchFeedbackAnalytics(): Promise<FeedbackAnalyticsSummary | null> {
-  try {
-    const resp = await fetch('/api/feedback/analytics');
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as { analytics?: FeedbackAnalyticsSummary };
-    return data.analytics ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export async function deletePredictionFeedback(id: string): Promise<boolean> {
   const resp = await fetch(`/api/feedback/${encodeURIComponent(id)}`, { method: 'DELETE' });
   return resp.ok;
@@ -571,129 +512,4 @@ export async function fetchStoredBatchAnalytics(): Promise<StoredBatchSummary[]>
   if (!resp.ok) return [];
   const data = (await resp.json()) as { batches?: StoredBatchSummary[] };
   return data.batches ?? [];
-}
-
-export async function fetchEvaluationRuns(): Promise<StoredEvaluationRecord[]> {
-  const resp = await fetch('/api/evaluation');
-  if (!resp.ok) return [];
-  const data = (await resp.json()) as { runs?: StoredEvaluationRecord[] };
-  return data.runs ?? [];
-}
-
-export async function runLocalModelEvaluation(params: {
-  datasetName: string;
-  samples: Array<{ text: string; label: string }>;
-  epochs?: number;
-}): Promise<{ ok: boolean; record: StoredEvaluationRecord | null; errorMessage: string | null }> {
-  try {
-    const resp = await fetch('/api/evaluation/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
-    });
-    const data = (await resp.json()) as {
-      ok?: boolean;
-      record?: StoredEvaluationRecord;
-      errorMessage?: string;
-    };
-    if (!resp.ok || !data.ok || !data.record) {
-      return {
-        ok: false,
-        record: null,
-        errorMessage: data.errorMessage ?? 'Evaluation failed.',
-      };
-    }
-    return { ok: true, record: data.record, errorMessage: null };
-  } catch (err) {
-    return {
-      ok: false,
-      record: null,
-      errorMessage: err instanceof Error ? err.message : 'Network error running evaluation.',
-    };
-  }
-}
-
-export async function fetchEvaluationLabRuns(): Promise<EvaluationLabReport[]> {
-  try {
-    const resp = await fetch('/api/evaluation/lab');
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as { runs?: EvaluationLabReport[] };
-    return data.runs ?? [];
-  } catch {
-    return [];
-  }
-}
-
-export async function runEvaluationLabApi(params: {
-  datasetName: string;
-  samples: ParsedLabeledSample[];
-  epochs?: number;
-  includeGeminiEval?: boolean;
-}): Promise<{ ok: boolean; report: EvaluationLabReport | null; errorMessage: string | null }> {
-  try {
-    const resp = await fetch('/api/evaluation/lab/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
-    });
-    const data = (await resp.json()) as {
-      ok?: boolean;
-      report?: EvaluationLabReport;
-      errorMessage?: string;
-    };
-    if (!resp.ok || !data.ok || !data.report) {
-      return { ok: false, report: null, errorMessage: data.errorMessage ?? 'Lab run failed.' };
-    }
-    return { ok: true, report: data.report, errorMessage: null };
-  } catch (err) {
-    return {
-      ok: false,
-      report: null,
-      errorMessage: err instanceof Error ? err.message : 'Network error running Evaluation Lab.',
-    };
-  }
-}
-
-export async function runAdaptiveRetrainApi(params: {
-  datasetName: string;
-  samples: Array<{ text: string; label: string }>;
-  epochs?: number;
-}): Promise<{ ok: boolean; report: AdaptiveRetrainReport | null; errorMessage: string | null }> {
-  try {
-    const resp = await fetch('/api/evaluation/adaptive-retrain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params),
-    });
-    const data = (await resp.json()) as {
-      ok?: boolean;
-      report?: AdaptiveRetrainReport;
-      errorMessage?: string;
-    };
-    if (!resp.ok || !data.ok || !data.report) {
-      return {
-        ok: false,
-        report: null,
-        errorMessage: data.errorMessage ?? 'Adaptive retrain failed.',
-      };
-    }
-    return { ok: true, report: data.report, errorMessage: null };
-  } catch (err) {
-    return {
-      ok: false,
-      report: null,
-      errorMessage: err instanceof Error ? err.message : 'Network error running adaptive retrain.',
-    };
-  }
-}
-
-export async function fetchSystemDiagnostics(): Promise<SystemDiagnosticsReport | null> {
-  try {
-    const resp = await fetch('/api/diagnostics');
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as { diagnostics?: SystemDiagnosticsReport };
-    return data.diagnostics ?? null;
-  } catch {
-    return null;
-  }
 }

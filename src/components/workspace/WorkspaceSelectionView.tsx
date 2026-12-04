@@ -1,15 +1,11 @@
 import {
-  Activity,
   ArrowLeft,
   Clock,
-  Cpu,
   FileSpreadsheet,
-  GitCompare,
   History,
   Layers,
   MessageSquareText,
   MessagesSquare,
-  ShieldCheck,
 } from 'lucide-react';
 import { DashboardSection } from '../../types/absa';
 import { WorkspaceCard } from './WorkspaceCard';
@@ -36,17 +32,17 @@ interface WorkspaceGroup {
 
 const WORKSPACE_GROUPS: WorkspaceGroup[] = [
   {
-    id: 'core',
-    heading: 'Core Analysis Workflows',
-    subtitle: 'Start here to analyze individual statements, upload CSV datasets, or inspect conversations.',
+    id: 'primary',
+    heading: 'Primary Analysis',
+    subtitle: 'Analyze individual statements, process CSV or pasted batches, and inspect multi-turn conversations.',
     featured: true,
     columnsClass: 'grid-cols-1 md:grid-cols-3',
     modules: [
       {
         section: DashboardSection.Workbench,
-        title: 'Statement Intelligence',
+        title: 'Statement Analyzer',
         description:
-          'Analyze any sentence or review with aspect-opinion extraction, emotion, intent, and clickable evidence.',
+          'Extract aspects, opinion terms, tone, emotion, intent, sarcasm, negation, and verbatim evidence.',
         icon: MessageSquareText,
         accentTone: 'teal',
       },
@@ -54,7 +50,7 @@ const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         section: DashboardSection.BatchIngestion,
         title: 'Batch Intelligence',
         description:
-          'Upload multi-column CSV files or paste lines for chunked analysis, topic clustering, and semantic search.',
+          'Upload CSV files or paste multiple lines for validation, aspect aggregation, sentiment distribution, and CSV export.',
         icon: FileSpreadsheet,
         accentTone: 'sage',
       },
@@ -62,80 +58,48 @@ const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         section: DashboardSection.Conversation,
         title: 'Conversation Analyzer',
         description:
-          'Track turn-by-turn sentiment flow, speaker shifts, and recurring discussion themes.',
+          'Analyze chronological dialogue turn by turn with speaker attribution, sentiment flow, and thread synthesis.',
         icon: MessagesSquare,
         accentTone: 'teal',
       },
     ],
   },
   {
-    id: 'explore',
-    heading: 'Explore & Insights',
-    subtitle: 'Discover emerging themes, temporal changes, cohort differences, and prediction rationale.',
-    columnsClass: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4',
+    id: 'intelligence',
+    heading: 'Aspect and Trend Intelligence',
+    subtitle: 'Discover latent aspect themes with embeddings and explore timestamped sentiment shifts.',
+    columnsClass: 'grid-cols-1 md:grid-cols-2',
     modules: [
       {
         section: DashboardSection.AspectDiscovery,
         title: 'Aspect Discovery',
         description:
-          'Cluster discovered aspects and curate labels with Rename, Merge, Split, and Reject actions.',
+          'Cluster opinion expressions with semantic embeddings and cosine similarity, then rename, merge, split, or reject themes.',
         icon: Layers,
         accentTone: 'lavender',
       },
       {
         section: DashboardSection.TemporalIntelligence,
-        title: 'Temporal Trends',
+        title: 'Temporal Intelligence (Exploratory)',
         description:
-          'Spot improving or declining aspects and z-score complaint spikes across timestamps.',
+          'Inspect timestamped sentiment trends, improving or deteriorating aspects, and emerging negative themes.',
         icon: Clock,
         accentTone: 'amber',
-      },
-      {
-        section: DashboardSection.ComparativeIntelligence,
-        title: 'Comparative View',
-        description:
-          'Compare datasets, entities, time windows, or Gemini API vs Local inference side-by-side.',
-        icon: GitCompare,
-        accentTone: 'lavender',
-      },
-      {
-        section: DashboardSection.ExplainabilityExplorer,
-        title: 'Explainability Explorer',
-        description:
-          'Audit verbatim evidence spans, contextual modifiers, uncertainty flags, and human corrections.',
-        icon: ShieldCheck,
-        accentTone: 'sage',
       },
     ],
   },
   {
-    id: 'research',
-    heading: 'Research, History & System',
-    subtitle: 'Benchmark held-out models, reopen saved runs, and inspect local storage and API status.',
-    columnsClass: 'grid-cols-1 md:grid-cols-3',
+    id: 'records',
+    heading: 'Records',
+    subtitle: 'Search, reopen, export, and manage persisted statement, batch, and conversation analyses.',
+    columnsClass: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
     modules: [
-      {
-        section: DashboardSection.Benchmarks,
-        title: 'Evaluation Lab',
-        description:
-          'Run held-out evaluations across TF-IDF, Clause-Scoped NB, and live inference with aspect-pair F1.',
-        icon: Cpu,
-        accentTone: 'amber',
-      },
       {
         section: DashboardSection.History,
         title: 'Analysis History',
         description:
-          'Search, reopen, export, and manage persisted statement, batch, and conversation records.',
+          'Retrieve saved records from local SQLite storage, reopen previous results, export reports, or delete entries.',
         icon: History,
-        accentTone: 'stone',
-      },
-      {
-        section: DashboardSection.Diagnostics,
-        title: 'System Diagnostics',
-        description:
-          'Review active runtime pipeline, SQLite row counts, API latency logs, and calibration rules.',
-        icon: Activity,
         accentTone: 'stone',
       },
     ],
@@ -176,7 +140,7 @@ export function WorkspaceSelectionView({
             Choose a Workspace
           </h1>
           <p className="text-sm sm:text-base text-[#57534E]">
-            Jump straight into analysis or explore discovery, trends, and evaluation tools.
+            Select one of the six analysis, aspect discovery, temporal trend, or history workspaces.
           </p>
         </div>
 

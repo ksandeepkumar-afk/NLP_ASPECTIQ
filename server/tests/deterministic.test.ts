@@ -1,26 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  computeFeedbackAnalytics,
-  runAdaptiveFeedbackEvaluation,
-  runEvaluationLabSuite,
-} from '../evaluation/evaluationLab.ts';
-import {
-  computeAspectSentimentPairMetrics,
-  computeClassificationMetrics,
-  computeSpanExtractionMetrics,
-} from '../evaluation/metrics.ts';
-import { trainAndEvaluateTfidfLogisticRegression } from '../models/tfidfLogisticRegression.ts';
-import {
   enrichAspectsAndReliability,
   extractStatementContextualMarkers,
 } from '../nlp/explainabilityEngine.ts';
 import { parseStrictTimestamp, runTemporalAnalysis } from '../nlp/temporalEngine.ts';
 import { computeBatchAggregations } from '../routes/absaRoutes.ts';
-import {
-  compareStatementGroups,
-  runLocalDeterministicComparisonPass,
-} from '../services/comparativeService.ts';
 import {
   classifyGeminiError,
   DEFAULT_GEMINI_MODEL,
@@ -29,7 +14,6 @@ import {
 } from '../services/geminiNlpProvider.ts';
 import type { StatementAnalysisOutput } from '../services/inferenceProvider.ts';
 import { historyDb } from '../storage/database.ts';
-import { ANNOTATED_ABSA_BENCHMARK_CORPUS } from '../../src/data/sampleDataset.ts';
 import { DashboardSection } from '../../src/types/absa.ts';
 import {
   getPathForRoute,
@@ -73,58 +57,6 @@ function makeBaseStatement(
     ...overrides,
   };
 }
-
-test('computeClassificationMetrics computes exact accuracy, macro P/R/F1, per-class metrics, and confusion matrix', () => {
-  const yTrue = ['Positive', 'Positive', 'Negative', 'Negative', 'Neutral', 'Neutral'];
-  const yPred = ['Positive', 'Negative', 'Negative', 'Negative', 'Neutral', 'Positive'];
-
-  const report = computeClassificationMetrics(yTrue, yPred, ['Positive', 'Negative', 'Neutral']);
-
-  assert.equal(report.accuracy, 66.67);
-  assert.deepEqual(report.confusionMatrix, [
-    [1, 1, 0],
-    [0, 2, 0],
-    [1, 0, 1],
-  ]);
-  assert.equal(report.perClass.length, 3);
-  assert.ok(report.precisionMacro > 0 && report.precisionMacro <= 100);
-  assert.ok(report.recallMacro > 0 && report.recallMacro <= 100);
-  assert.ok(report.f1Macro > 0 && report.f1Macro <= 100);
-});
-
-test('computeSpanExtractionMetrics and computeAspectSentimentPairMetrics compute exact P/R/F1', () => {
-  const gold = [
-    ['camera', 'battery'],
-    ['food quality', 'service'],
-  ];
-  const pred = [
-    ['Camera', 'display'],
-    ['food quality', 'service'],
-  ];
-
-  const metrics = computeSpanExtractionMetrics(gold, pred);
-  assert.equal(metrics.precision, 75);
-  assert.equal(metrics.recall, 75);
-  assert.equal(metrics.f1Score, 75);
-
-  const pairMetrics = computeAspectSentimentPairMetrics(
-    [
-      [
-        { aspect: 'camera', sentiment: 'Positive' },
-        { aspect: 'battery', sentiment: 'Negative' },
-      ],
-    ],
-    [
-      [
-        { aspect: 'Camera', sentiment: 'Positive' },
-        { aspect: 'battery', sentiment: 'Positive' },
-      ],
-    ]
-  );
-  assert.equal(pairMetrics.precision, 50);
-  assert.equal(pairMetrics.recall, 50);
-  assert.equal(pairMetrics.f1Score, 50);
-});
 
 test('explainabilityEngine enforces verbatim evidence grounding, suppresses hallucinations, detects contextual markers, and abstains when insufficient', () => {
   const text = 'The display is very crisp, however the battery is not terrible at all.';
@@ -333,156 +265,6 @@ test('temporalEngine strictly parses dates, tracks invalid dates without fabrica
   assert.ok(report.recurringComplaints.some((c) => c.aspectCategory === 'Battery'));
 });
 
-test('comparativeService compares API vs local Clause-Scoped NB outputs cleanly', () => {
-  const apiStatements: StatementAnalysisOutput[] = [
-    makeBaseStatement({
-      statementId: 'C1',
-      originalText: 'The camera is crisp, but battery life is awful.',
-      overallSentiment: 'Mixed',
-      aspects: [
-        {
-          id: 'ca1',
-          aspectTerm: 'camera',
-          aspectCategory: 'Camera',
-          isImplicit: false,
-          opinionExpression: 'crisp',
-          sentiment: 'Positive',
-          startOffset: 4,
-          endOffset: 10,
-          evidencePhrase: 'camera is crisp',
-          evidenceStrength: 'Strong',
-        },
-        {
-          id: 'ca2',
-          aspectTerm: 'battery',
-          aspectCategory: 'Battery',
-          isImplicit: false,
-          opinionExpression: 'awful',
-          sentiment: 'Negative',
-          startOffset: 25,
-          endOffset: 32,
-          evidencePhrase: 'battery life is awful',
-          evidenceStrength: 'Strong',
-        },
-      ],
-    }),
-  ];
-
-  const localRows = runLocalDeterministicComparisonPass(apiStatements);
-  assert.equal(localRows.length, 1);
-  assert.equal(localRows[0].reliability?.confidenceCalibrationType, 'calibrated_softmax');
-
-  const cmp = compareStatementGroups({
-    mode: 'configs',
-    leftLabel: 'Gemini API',
-    rightLabel: 'Local Clause NB',
-    leftStatements: apiStatements,
-    rightStatements: localRows,
-  });
-
-  assert.equal(cmp.left.statementCount, 1);
-  assert.equal(cmp.right.statementCount, 1);
-  assert.ok(cmp.aspectComparison.length >= 1);
-});
-
-test('evaluationLab runs leak-free multi-config suite and adaptive feedback retraining without polluting history', async () => {
-  const labReport = await runEvaluationLabSuite({
-    datasetName: 'Deterministic Test Annotated Corpus',
-    samples: ANNOTATED_ABSA_BENCHMARK_CORPUS,
-    epochs: 20,
-    includeGeminiEval: false,
-  });
-
-  assert.equal(labReport.totalSamples, 30);
-  assert.equal(labReport.configs.length, 2);
-  assert.ok(labReport.leakageCheckNote.includes('Zero-leakage check passed'));
-  assert.equal(labReport.configs[0].aspectExtractionMetrics.available, false);
-  assert.equal(labReport.configs[1].aspectExtractionMetrics.available, true);
-  assert.equal(labReport.configs[1].aspectSentimentPairMetrics.available, true);
-
-  // Save a synthetic feedback correction, verify analytics + adaptive retraining, then clean up
-  const savedFb = historyDb.saveFeedback({
-    analysisId: 'STMT-TEST',
-    inputText: 'The battery backup is disappointing and drains rapidly.',
-    predictedSentiment: 'Neutral',
-    isCorrect: false,
-    reportedIssue: 'Missed negative polarity',
-    notes: 'Unit test correction',
-    feedbackType: 'sentiment_correction',
-    originalAspect: 'battery',
-    correctedAspect: 'battery',
-    correctedSentiment: 'Negative',
-  });
-
-  try {
-    const analytics = computeFeedbackAnalytics();
-    assert.ok(analytics.totalFeedback >= 1);
-    assert.ok(analytics.sentimentDisagreementCount >= 1);
-
-    const adaptive = runAdaptiveFeedbackEvaluation({
-      datasetName: 'Adaptive Unit Test',
-      baseSamples: ANNOTATED_ABSA_BENCHMARK_CORPUS.map(({ text, label }) => ({ text, label })),
-      epochs: 20,
-    });
-    assert.ok(adaptive.correctionSamplesAdded >= 1);
-    assert.ok(adaptive.leakageGuarantee.includes('Zero-leakage enforced'));
-  } finally {
-    historyDb.deleteFeedback(savedFb.id);
-  }
-});
-
-test('trainAndEvaluateTfidfLogisticRegression trains on labeled split and rejects tiny datasets', () => {
-  assert.throws(
-    () =>
-      trainAndEvaluateTfidfLogisticRegression({
-        datasetName: 'Too Small',
-        samples: [
-          { text: 'Great camera', label: 'Positive' },
-          { text: 'Bad battery', label: 'Negative' },
-        ],
-      }),
-    /At least 10 valid labeled samples/
-  );
-
-  const samples = [
-    { text: 'The camera quality is crisp and vibrant outdoors.', label: 'Positive' },
-    { text: 'Fast charging and brilliant bright screen display.', label: 'Positive' },
-    { text: 'Fresh delicious food with super attentive service.', label: 'Positive' },
-    { text: 'Lightweight chassis and comfortable keyboard feel.', label: 'Positive' },
-    { text: 'Clear explanation and helpful detailed guidance.', label: 'Positive' },
-    { text: 'Battery drains quickly and heats up constantly.', label: 'Negative' },
-    { text: 'Slow kitchen service and cold overpriced meals.', label: 'Negative' },
-    { text: 'Screen glare and broken Wi-Fi after update.', label: 'Negative' },
-    { text: 'Mushy keyboard keys and distorted speakers.', label: 'Negative' },
-    { text: 'Rude support staff ignored my ticket for days.', label: 'Negative' },
-    { text: 'The meeting starts at 10 AM in room B.', label: 'Neutral' },
-    { text: 'Package arrived on Tuesday in brown cardboard.', label: 'Neutral' },
-    { text: 'Available in silver with 256 GB storage.', label: 'Neutral' },
-    { text: 'Store hours run from nine to six weekdays.', label: 'Neutral' },
-    { text: 'This laptop weighs 1.3 kg with USB-C.', label: 'Neutral' },
-  ];
-
-  const record = trainAndEvaluateTfidfLogisticRegression({
-    datasetName: 'Unit Test Sentiment Split',
-    samples,
-    epochs: 30,
-  });
-
-  assert.equal(record.datasetSize, 15);
-  assert.equal(record.trainSize + record.testSize, 15);
-  assert.ok(record.testSize >= 3);
-  assert.ok(record.lossHistory.length >= 2);
-  assert.ok(
-    record.lossHistory[record.lossHistory.length - 1].trainLoss <=
-      record.lossHistory[0].trainLoss
-  );
-
-  const matrixSum = record.confusionMatrix
-    .flat()
-    .reduce((acc, v) => acc + v, 0);
-  assert.equal(matrixSum, record.testSize);
-});
-
 test('computeBatchAggregations summarizes sentiment, sarcasm, negation, and aspects accurately', () => {
   const sampleOutputs: StatementAnalysisOutput[] = [
     makeBaseStatement({
@@ -571,7 +353,7 @@ test('historyDb persists, queries, and deletes statement analyses cleanly', () =
   assert.equal(afterDelete, null);
 });
 
-test('three-layer navigation parser maps welcome, workspace, and all 10 module paths cleanly', () => {
+test('three-layer navigation parser maps welcome, workspace, and all 6 retained module paths cleanly', () => {
   assert.deepEqual(parseRouteFromLocation('/'), {
     layer: 'welcome',
     section: DashboardSection.Workbench,
@@ -585,7 +367,7 @@ test('three-layer navigation parser maps welcome, workspace, and all 10 module p
     section: DashboardSection.Workbench,
   });
 
-  assert.equal(Object.keys(MODULE_PATHS).length, 10);
+  assert.equal(Object.keys(MODULE_PATHS).length, 6);
   for (const [section, path] of Object.entries(MODULE_PATHS) as Array<[DashboardSection, string]>) {
     const parsed = parseRouteFromLocation(path);
     assert.deepEqual(parsed, { layer: 'module', section });
@@ -597,10 +379,18 @@ test('three-layer navigation parser maps welcome, workspace, and all 10 module p
     layer: 'module',
     section: DashboardSection.TemporalIntelligence,
   });
-  assert.deepEqual(parseRouteFromLocation('/workspace/evaluation-lab'), {
-    layer: 'module',
-    section: DashboardSection.Benchmarks,
-  });
+  for (const removed of [
+    '/workspace/comparative-intelligence',
+    '/workspace/explainability-explorer',
+    '/workspace/model-comparison',
+    '/workspace/evaluation-lab',
+    '/workspace/diagnostics',
+  ]) {
+    assert.deepEqual(parseRouteFromLocation(removed), {
+      layer: 'welcome',
+      section: DashboardSection.Workbench,
+    });
+  }
 
   assert.equal(
     getPathForRoute({ layer: 'welcome', section: DashboardSection.TemporalIntelligence }),

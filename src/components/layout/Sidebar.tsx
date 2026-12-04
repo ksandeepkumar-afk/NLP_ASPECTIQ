@@ -1,15 +1,11 @@
 import {
-  Activity,
   Clock,
-  Cpu,
   FileSpreadsheet,
-  GitCompare,
   History,
   Layers,
   LayoutGrid,
   MessageSquareText,
   MessagesSquare,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { DashboardSection } from '../../types/absa';
@@ -36,28 +32,24 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    heading: 'Analyze',
+    heading: 'Primary Analysis',
     items: [
-      { id: DashboardSection.Workbench, label: 'Statement Intelligence', icon: MessageSquareText },
+      { id: DashboardSection.Workbench, label: 'Statement Analyzer', icon: MessageSquareText },
       { id: DashboardSection.BatchIngestion, label: 'Batch Intelligence', icon: FileSpreadsheet },
       { id: DashboardSection.Conversation, label: 'Conversation Analyzer', icon: MessagesSquare },
     ],
   },
   {
-    heading: 'Explore & Insights',
+    heading: 'Aspect & Trend Intelligence',
     items: [
       { id: DashboardSection.AspectDiscovery, label: 'Aspect Discovery', icon: Layers },
-      { id: DashboardSection.TemporalIntelligence, label: 'Temporal Trends', icon: Clock },
-      { id: DashboardSection.ComparativeIntelligence, label: 'Comparative View', icon: GitCompare },
-      { id: DashboardSection.ExplainabilityExplorer, label: 'Explainability', icon: ShieldCheck },
+      { id: DashboardSection.TemporalIntelligence, label: 'Temporal Intelligence', icon: Clock },
     ],
   },
   {
-    heading: 'Research & System',
+    heading: 'Records',
     items: [
-      { id: DashboardSection.Benchmarks, label: 'Evaluation Lab', icon: Cpu },
       { id: DashboardSection.History, label: 'Analysis History', icon: History },
-      { id: DashboardSection.Diagnostics, label: 'System Diagnostics', icon: Activity },
     ],
   },
 ];

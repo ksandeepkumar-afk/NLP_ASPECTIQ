@@ -24,9 +24,9 @@ const CAPABILITY_PILLARS = [
   {
     icon: TrendingUp,
     accentClass: 'bg-[#FDF6E9] text-[#9A560B] border-[#EFE0BF]',
-    title: 'Batch, Temporal & Model Lab',
+    title: 'Batch, Clustering & Temporal Trends',
     description:
-      'Process CSV datasets, detect sentiment shifts over time, and benchmark local models against live inference.',
+      'Process CSV datasets, cluster opinion spans via embeddings, and inspect sentiment shifts across timestamps.',
   },
 ];
 
@@ -34,17 +34,17 @@ const WORKFLOW_STEPS = [
   {
     step: '01',
     title: 'Add text or CSV data',
-    detail: 'Paste a single comment, upload a multi-column CSV file, or import a multi-turn conversation.',
+    detail: 'Paste a single statement, upload a multi-column CSV file, or import a multi-turn conversation.',
   },
   {
     step: '02',
     title: 'Inspect aspects & tone',
-    detail: 'Review extracted aspect-opinion pairs, emotion, intent, and clickable verbatim highlights.',
+    detail: 'Review extracted aspect-opinion pairs, emotion, intent, sarcasm, negation, and verbatim highlights.',
   },
   {
     step: '03',
-    title: 'Compare, refine & export',
-    detail: 'Explore trends across clusters or time, log human corrections, and export clean CSV or JSON.',
+    title: 'Discover, track & export',
+    detail: 'Cluster latent themes, explore temporal trends, reopen saved records, and export CSV or JSON.',
   },
 ];
 
@@ -128,7 +128,7 @@ export function WelcomeLandingView({
                 onClick={onGetStarted}
                 className="inline-flex items-center gap-1 px-2 py-2 text-xs font-medium text-[#57534E] hover:text-[#0F766E] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded"
               >
-                <span>Browse 10 workspaces</span>
+                <span>Browse 6 workspaces</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </button>
             </div>

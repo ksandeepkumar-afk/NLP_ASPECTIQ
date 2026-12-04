@@ -1,8 +1,7 @@
 /**
- * AspectIQ 3.0 — Core Frontend Domain Types
- * Covers Statement Intelligence, Batch Intelligence, Conversation Intelligence,
- * Aspect Discovery, Temporal Intelligence, Comparative Intelligence,
- * Explainability Explorer, Evaluation Lab, Analysis History, and System Diagnostics.
+ * AspectIQ — Core Frontend Domain Types
+ * Covers Statement Analyzer, Batch Intelligence, Conversation Analyzer,
+ * Aspect Discovery, Temporal Intelligence, and Analysis History.
  */
 
 export type OverallSentiment = 'Positive' | 'Negative' | 'Neutral' | 'Mixed';
@@ -40,23 +39,13 @@ export interface ContextualMarker {
   note: string;
 }
 
-export enum EvaluationState {
-  AwaitingTraining = 'AwaitingTraining',
-  Evaluating = 'Evaluating',
-  Evaluated = 'Evaluated',
-}
-
 export enum DashboardSection {
   Workbench = 'workbench',
   BatchIngestion = 'batch',
   Conversation = 'conversation',
   AspectDiscovery = 'aspect-discovery',
   TemporalIntelligence = 'temporal-intelligence',
-  ComparativeIntelligence = 'comparative-intelligence',
-  ExplainabilityExplorer = 'explainability-explorer',
-  Benchmarks = 'benchmarks',
   History = 'history',
-  Diagnostics = 'diagnostics',
 }
 
 export interface ExplorerSpan {
@@ -414,42 +403,7 @@ export interface TemporalAnalysisReport {
   causationCaveat: string;
 }
 
-// Comparative Intelligence (AspectIQ 3.0)
-export interface ComparativeEntitySummary {
-  label: string;
-  statementCount: number;
-  aspectMentionCount: number;
-  sentimentCounts: Record<OverallSentiment, number>;
-  positiveRatePct: number;
-  negativeRatePct: number;
-  groundedEvidenceRatePct: number;
-  meanConfidenceEstimate: number | null;
-  abstentionRatePct: number;
-}
-
-export interface ComparativeAspectDelta {
-  aspectCategory: string;
-  leftMentions: number;
-  rightMentions: number;
-  leftPositivePct: number;
-  rightPositivePct: number;
-  leftNegativePct: number;
-  rightNegativePct: number;
-  sentimentDivergenceScore: number;
-  distinguishingWinner: 'left' | 'right' | 'tied';
-}
-
-export interface ComparativeAnalysisReport {
-  mode: 'datasets' | 'entities' | 'periods' | 'configs';
-  generatedAt: string;
-  left: ComparativeEntitySummary;
-  right: ComparativeEntitySummary;
-  aspectComparison: ComparativeAspectDelta[];
-  topDistinguishingAspects: ComparativeAspectDelta[];
-  limitationsNote: string;
-}
-
-// Human Feedback & Adaptive Improvement (AspectIQ 3.0)
+// Human Feedback & Records
 export interface HistorySummaryRecord {
   id: string;
   createdAt: string;
@@ -480,114 +434,6 @@ export interface PredictionFeedbackRecord {
   correctedInterpretation?: string | null;
 }
 
-export interface FeedbackAnalyticsSummary {
-  totalFeedback: number;
-  totalCorrections: number;
-  accurateCount: number;
-  flaggedIncorrectCount: number;
-  extractionMistakeCount: number;
-  sentimentDisagreementCount: number;
-  mostCorrectedAspects: Array<{ aspect: string; count: number }>;
-  commonMistakeTypes: Array<{ issueType: string; count: number }>;
-  sentimentDisagreementPairs: Array<{ predicted: string; corrected: string; count: number }>;
-  adaptationNote: string;
-}
-
-export interface AdaptiveRetrainReport {
-  baselineEval: StoredEvaluationRecord;
-  adaptedEval: StoredEvaluationRecord;
-  correctionSamplesAdded: number;
-  heldOutTestSize: number;
-  accuracyDeltaPct: number;
-  f1DeltaPct: number;
-  verdict: 'Improved' | 'Unchanged' | 'Regressed';
-  leakageGuarantee: string;
-}
-
-// Evaluation Lab & Diagnostics (AspectIQ 3.0)
-export interface PerClassMetrics {
-  label: string;
-  precision: number;
-  recall: number;
-  f1Score: number;
-  support: number;
-}
-
-export interface EvaluationErrorExample {
-  text: string;
-  trueLabel: string;
-  predictedLabel: string;
-  confidenceScore: number | null;
-  trueAspects?: string[];
-  predictedAspects?: string[];
-}
-
-export interface EvaluationConfigResult {
-  configId: string;
-  configName: string;
-  isApiBased: boolean;
-  trainSize: number;
-  testSize: number;
-  accuracy: number;
-  precisionMacro: number;
-  recallMacro: number;
-  f1Macro: number;
-  perClass: PerClassMetrics[];
-  labels: string[];
-  confusionMatrix: number[][];
-  aspectExtractionMetrics: {
-    available: boolean;
-    precision: number | null;
-    recall: number | null;
-    f1Score: number | null;
-    note: string;
-  };
-  aspectSentimentPairMetrics: {
-    available: boolean;
-    precision: number | null;
-    recall: number | null;
-    f1Score: number | null;
-    note: string;
-  };
-  processingTimeMs: number;
-  apiCallsUsed: number;
-  errorExamples: EvaluationErrorExample[];
-  notes: string;
-}
-
-export interface EvaluationLabReport {
-  runId: string;
-  createdAt: string;
-  datasetName: string;
-  totalSamples: number;
-  trainSize: number;
-  testSize: number;
-  hasGroundTruthAspects: boolean;
-  configs: EvaluationConfigResult[];
-  leakageCheckNote: string;
-}
-
-export interface StoredEvaluationRecord {
-  id: string;
-  createdAt: string;
-  modelId: string;
-  modelName: string;
-  datasetName: string;
-  datasetSize: number;
-  trainSize: number;
-  testSize: number;
-  trainingTimeMs: number;
-  inferenceTimeMs: number;
-  accuracy: number;
-  precisionMacro: number;
-  recallMacro: number;
-  f1Macro: number;
-  labels: string[];
-  confusionMatrix: number[][];
-  lossHistory: Array<{ epoch: number; trainLoss: number; valLoss: number }>;
-  notes: string;
-}
-
 export interface StoredBatchSummary {
   batchId: string;
   createdAt: string;
@@ -597,61 +443,4 @@ export interface StoredBatchSummary {
   successCount: number;
   failedCount: number;
   payload: BatchAnalysisResult;
-}
-
-export interface ModelArchitectureSpec {
-  id: string;
-  name: string;
-  family: 'Classical ML' | 'Deep Learning' | 'Transformer' | 'API LLM';
-  datasetTrack: string;
-  inputRepresentation: string;
-  purpose: string;
-  inferenceStatus:
-    | 'Active Local Trainable'
-    | 'Active Internal API Provider'
-    | 'Active Local Deterministic'
-    | 'Requires Python PyTorch Runtime';
-  evaluationState: EvaluationState;
-}
-
-export interface SystemDiagnosticsReport {
-  status: string;
-  runtime: string;
-  activeBackend: string;
-  secondaryPythonBackendNote: string;
-  inferenceReady: boolean;
-  embeddingsReady: boolean;
-  providerName: string;
-  embeddingModel: string;
-  storageEngine: string;
-  tableCounts: {
-    analysisHistory: number;
-    batchRuns: number;
-    conversationRuns: number;
-    feedbackRecords: number;
-    evaluationRuns: number;
-    aspectDiscoveryRuns: number;
-    diagnosticsEvents: number;
-  };
-  apiUsageSummary: {
-    totalCallsLogged: number;
-    successfulCalls: number;
-    failedCalls: number;
-    avgLatencyMs: number | null;
-    totalPromptTokens: number;
-    totalOutputTokens: number;
-  };
-  recentLogs: Array<{
-    id: string;
-    timestamp: string;
-    operation: string;
-    modelName: string;
-    status: 'success' | 'error';
-    latencyMs: number;
-    promptTokens: number | null;
-    outputTokens: number | null;
-    errorMessage: string | null;
-  }>;
-  privacyNotice: string;
-  calibrationPolicy: string;
 }

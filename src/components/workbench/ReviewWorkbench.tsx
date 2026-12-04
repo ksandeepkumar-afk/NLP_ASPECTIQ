@@ -168,7 +168,7 @@ export function ReviewWorkbench({
         setFeedbackStatus(
           isCorrect
             ? 'Feedback saved: marked accurate.'
-            : 'Structured correction saved to SQLite for Feedback Analytics and Evaluation Lab.'
+            : 'Structured correction saved to Analysis History.'
         );
         setFeedbackOpen(false);
         setFeedbackNotes('');
@@ -199,16 +199,6 @@ export function ReviewWorkbench({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {result && (
-              <button
-                type="button"
-                onClick={() => onNavigateSection(DashboardSection.ExplainabilityExplorer)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F766E] bg-[#EEF6F5] hover:bg-[#E1F0EE] border border-[#CBE2DF] rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Explainability</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => onNavigateSection(DashboardSection.BatchIngestion)}
@@ -706,7 +696,7 @@ export function ReviewWorkbench({
                   Feedback, Corrections &amp; Export
                 </p>
                 <p className="text-[#78716C]">
-                  Verify accuracy or log structured corrections to improve local model evaluation.
+                  Verify accuracy or log structured aspect/sentiment corrections to Analysis History.
                 </p>
               </div>
 

@@ -198,12 +198,17 @@ export function TemporalIntelligenceView({
       <section className="bg-white border border-[#E6E1D8] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#EFECE6]">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#1C1917]">
-              Temporal Aspect Trends &amp; Spike Detection
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-lg font-semibold text-[#1C1917]">
+                Temporal Aspect Trends &amp; Spike Detection
+              </h2>
+              <span className="px-2 py-0.5 text-[11px] font-semibold text-[#9A560B] bg-[#FDF6E9] border border-[#EFE0BF] rounded-md">
+                Exploratory
+              </span>
+            </div>
             <p className="text-xs sm:text-sm text-[#57534E] mt-0.5">
-              Analyzes chronological sentiment shifts across day, week, or month buckets using valid
-              timestamps only.
+              Exploratory analysis of chronological sentiment shifts across day, week, or month
+              buckets using valid timestamps only.
             </p>
           </div>
 

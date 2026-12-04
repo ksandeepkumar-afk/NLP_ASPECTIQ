@@ -10,16 +10,12 @@ interface TopBarProps {
 }
 
 const SECTION_TITLES: Record<DashboardSection, string> = {
-  [DashboardSection.Workbench]: 'Statement Intelligence',
+  [DashboardSection.Workbench]: 'Statement Analyzer',
   [DashboardSection.BatchIngestion]: 'Batch Intelligence',
   [DashboardSection.Conversation]: 'Conversation Analyzer',
   [DashboardSection.AspectDiscovery]: 'Aspect Discovery',
-  [DashboardSection.TemporalIntelligence]: 'Temporal Trends',
-  [DashboardSection.ComparativeIntelligence]: 'Comparative View',
-  [DashboardSection.ExplainabilityExplorer]: 'Explainability & Reliability',
-  [DashboardSection.Benchmarks]: 'Evaluation Lab',
+  [DashboardSection.TemporalIntelligence]: 'Temporal Intelligence',
   [DashboardSection.History]: 'Analysis History',
-  [DashboardSection.Diagnostics]: 'System Diagnostics',
 };
 
 export function TopBar({

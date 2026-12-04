@@ -4,7 +4,6 @@ import {
   Download,
   ExternalLink,
   Search,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import {
@@ -30,14 +29,12 @@ import { SentimentLabel } from '../common/SentimentLabel';
 
 interface AnalysisHistoryViewProps {
   onReopenStatement: (stmt: StatementAnalysisOutput) => void;
-  onOpenExplainability: (stmt: StatementAnalysisOutput) => void;
   onReopenBatch: (batch: BatchAnalysisResult) => void;
   onReopenConversation: (conv: ConversationAnalysisResult) => void;
 }
 
 export function AnalysisHistoryView({
   onReopenStatement,
-  onOpenExplainability,
   onReopenBatch,
   onReopenConversation,
 }: AnalysisHistoryViewProps) {
@@ -82,12 +79,6 @@ export function AnalysisHistoryView({
     } else if (res.sourceType === 'conversation') {
       onReopenConversation(res.payload as ConversationAnalysisResult);
     }
-  };
-
-  const handleInspectExplainability = async (id: string) => {
-    const res = await fetchHistoryRecord(id);
-    if (!res || res.sourceType !== 'statement') return;
-    onOpenExplainability(res.payload as StatementAnalysisOutput);
   };
 
   const handleExport = async (id: string) => {
@@ -237,17 +228,6 @@ export function AnalysisHistoryView({
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                           <span>Open</span>
                         </button>
-                        {rec.sourceType === 'statement' && (
-                          <button
-                            type="button"
-                            onClick={() => handleInspectExplainability(rec.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[#5D4A96] bg-[#F3F0FA] hover:bg-[#E7E1F6] border border-[#DDD6F0] rounded-md whitespace-nowrap font-medium"
-                            title="Inspect in Explainability Explorer"
-                          >
-                            <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-                            <span>Explain</span>
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => handleExport(rec.id)}
@@ -283,8 +263,7 @@ export function AnalysisHistoryView({
             Dataset Review &amp; Structured Corrections Log ({feedbackRows.length})
           </h3>
           <p className="text-xs text-[#78716C] mt-0.5">
-            Structured aspect/sentiment corrections feed local Evaluation Lab adaptive retraining
-            experiments.
+            Saved accuracy flags and structured aspect/sentiment corrections stored in local SQLite.
           </p>
         </div>
 

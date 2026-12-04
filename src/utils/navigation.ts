@@ -13,18 +13,13 @@ export const MODULE_PATHS: Record<DashboardSection, string> = {
   [DashboardSection.Conversation]: '/workspace/conversation-analyzer',
   [DashboardSection.AspectDiscovery]: '/workspace/aspect-discovery',
   [DashboardSection.TemporalIntelligence]: '/workspace/temporal-intelligence',
-  [DashboardSection.ComparativeIntelligence]: '/workspace/comparative-intelligence',
-  [DashboardSection.ExplainabilityExplorer]: '/workspace/explainability-explorer',
-  [DashboardSection.Benchmarks]: '/workspace/model-comparison',
   [DashboardSection.History]: '/workspace/analysis-history',
-  [DashboardSection.Diagnostics]: '/workspace/diagnostics',
 };
 
 const PATH_TO_SECTION = new Map<string, DashboardSection>([
   ...(Object.entries(MODULE_PATHS) as Array<[DashboardSection, string]>).map(
     ([section, path]) => [path, section] as [string, DashboardSection]
   ),
-  ['/workspace/evaluation-lab', DashboardSection.Benchmarks],
   ['/workspace/analytics-insights', DashboardSection.TemporalIntelligence],
 ]);
 

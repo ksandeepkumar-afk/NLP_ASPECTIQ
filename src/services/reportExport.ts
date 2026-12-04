@@ -3,7 +3,6 @@ import {
   BatchAnalysisResult,
   BatchRowError,
   ConversationAnalysisResult,
-  EvaluationLabReport,
   StatementAnalysisOutput,
 } from '../types/absa';
 
@@ -208,61 +207,6 @@ export function exportSummaryReportJson(batch: BatchAnalysisResult): void {
     `aspectiq-batch-${sanitizeFileSlug(batch.datasetName)}.json`,
     JSON.stringify(batch, null, 2),
     'application/json;charset=utf-8'
-  );
-}
-
-export function exportEvaluationLabJson(report: EvaluationLabReport): void {
-  triggerDownload(
-    `aspectiq-eval-lab-${sanitizeFileSlug(report.datasetName)}.json`,
-    JSON.stringify(report, null, 2),
-    'application/json;charset=utf-8'
-  );
-}
-
-export function exportEvaluationLabCsv(report: EvaluationLabReport): void {
-  const headers = [
-    'run_id',
-    'dataset_name',
-    'config_name',
-    'is_api_based',
-    'train_size',
-    'test_size',
-    'accuracy_pct',
-    'precision_macro_pct',
-    'recall_macro_pct',
-    'f1_macro_pct',
-    'aspect_extraction_f1_pct',
-    'aspect_sentiment_pair_f1_pct',
-    'processing_time_ms',
-    'api_calls_used',
-  ];
-  const lines = [headers.join(',')];
-  for (const cfg of report.configs) {
-    lines.push(
-      [
-        report.runId,
-        report.datasetName,
-        cfg.configName,
-        cfg.isApiBased ? 'Yes' : 'No',
-        cfg.trainSize,
-        cfg.testSize,
-        cfg.accuracy,
-        cfg.precisionMacro,
-        cfg.recallMacro,
-        cfg.f1Macro,
-        cfg.aspectExtractionMetrics.available ? cfg.aspectExtractionMetrics.f1Score : 'N/A',
-        cfg.aspectSentimentPairMetrics.available ? cfg.aspectSentimentPairMetrics.f1Score : 'N/A',
-        cfg.processingTimeMs,
-        cfg.apiCallsUsed,
-      ]
-        .map(escapeCsvCell)
-        .join(',')
-    );
-  }
-  triggerDownload(
-    `aspectiq-eval-lab-${sanitizeFileSlug(report.datasetName)}.csv`,
-    lines.join('\n'),
-    'text/csv;charset=utf-8'
   );
 }
 
